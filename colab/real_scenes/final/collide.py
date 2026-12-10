@@ -288,6 +288,33 @@ def walk_test(tri, lo, hi, path, nav=None, places=(), radius=RADIUS, eye=EYE, me
     return dict(ok=not nb and not none, path_m=round(length, 1), routes=routes, routes_none=none, blocked=nb, tight=len(snags) - nb, snags=snags)
 
 
+def solid_map(tour, tri, lo, hi, snags=(), scale=3):
+    """<tour>/collision_map.jpg: the room from above (the tour's own floorplan.png, drawn from the splats) with everything that
+    is solid at body height painted red over it, the filmed walk in blue and the walk test's spots as rings. Red over what
+    looks like open floor is what a visitor would call an invisible wall: the operator sees it at a glance and removes it in
+    the collision editor. Returns the path, or None when the tour has no floor plan picture."""
+    fpng, ovj = f'{tour}/floorplan.png', f'{tour}/overlay.json'
+    if not (os.path.exists(fpng) and os.path.exists(ovj)): return None
+    from PIL import Image, ImageDraw
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import navgrid
+    fl = json.load(open(ovj)).get('floor') or {}
+    if not fl.get('px'): return None
+    occ, o, cell = occupancy(np.asarray(tri, float), lo, hi)
+    y0, y1 = int((BODY_LO - o[1]) / cell), int(np.ceil((BODY_HI - o[1]) / cell)); body = occ[:, :, max(0, y0):y1].any(2)
+    img = Image.open(fpng).convert('RGB'); W, H = img.size[0] * scale, img.size[1] * scale; img = img.resize((W, H), Image.LANCZOS)
+    k = fl['px'] * scale; P = lambda x, z: ((x - fl['x0']) * k, (z - fl['z0']) * k); d = ImageDraw.Draw(img, 'RGBA'); r = cell * k / 2
+    iz, ix = np.nonzero(body)
+    for a, b in zip(o[0] + (ix + 0.5) * cell, o[2] + (iz + 0.5) * cell):
+        u, v = P(a, b)
+        if -r <= u <= W + r and -r <= v <= H + r: d.rectangle([u - r, v - r, u + r, v + r], fill=(255, 40, 40, 105))
+    path = dense(navgrid.camera_path(tour), 0.1)
+    if len(path) > 1: d.line([P(p[0], p[2]) for p in path], fill=(80, 220, 255, 255), width=2)
+    for s in snags:
+        u, v = P(s['x'], s['z']); c = (255, 255, 0, 255) if s.get('grade') == 'tight' else (255, 255, 255, 255)
+        d.ellipse([u - 9, v - 9, u + 9, v + 9], outline=c, width=3)
+    out = f'{tour}/collision_map.jpg'; img.save(out, quality=84); return out
+
+
 def places_of(tour):
     """Names and floor positions of what a visitor can go to: the filmed spots and the saved places."""
     out = []
@@ -315,6 +342,8 @@ def check(tour, say=print):
     nav = navgrid.decode(json.load(open(f'{tour}/nav.json'))) if os.path.exists(f'{tour}/nav.json') else None
     rep = walk_test(np.asarray(m.triangles, float), lo, hi, navgrid.camera_path(tour), nav, places_of(tour))
     json.dump(rep, open(f'{tour}/collision_check.json', 'w'), indent=1)
+    try: solid_map(tour, np.asarray(m.triangles, float), lo, hi, rep['snags'])
+    except Exception as e: say('collision map not drawn:', type(e).__name__, str(e)[:120])
     say('walk test:', json.dumps({k: v for k, v in rep.items() if k != 'snags'}), 'at', [(s['x'], s['z'], s['on'], s['grade'], s['routes']) for s in rep['snags'][:12]])
     return rep
 
