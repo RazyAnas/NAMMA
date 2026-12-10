@@ -113,7 +113,7 @@ OVERLAY = """<style>
   #nm-route{position:fixed;left:50%;top:calc(max(16px,env(safe-area-inset-top)) + 48px);transform:translateX(-50%);z-index:12;display:none;align-items:center;gap:10px;padding:6px 6px 6px 12px;border-radius:16px;font-size:13px;max-width:calc(100vw - 32px)}
   #nm-route .arr{width:26px;height:26px;flex:none;color:var(--nm-acc);transition:transform .2s} #nm-route .arr svg{display:block;width:26px;height:26px;fill:currentColor}
   #nm-route b{display:block;color:var(--nm-light);max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #nm-route small{color:var(--nm-dark)}
-  #nm-route>span:nth-child(2){min-width:0} #nm-route .nm-pill{height:28px;padding:0 10px;font-size:12px;white-space:nowrap;flex:none}
+  #nm-route>span:nth-child(2){min-width:0} #nm-route .nm-pill{height:28px;padding:0 10px;font-size:12px;white-space:nowrap;flex:none} #nm-rsf.on{background:var(--nm-acc);color:#111}
   #nm-toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:35;display:none;padding:14px 20px;border-radius:16px;font-size:15px;color:#fff;text-align:center;width:max-content;max-width:min(88vw,420px);pointer-events:none}
   #nm-toast.ok{border-color:var(--nm-acc);background:rgba(20,20,20,.86)}
   #nm-admin{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:min(88vw,300px);max-height:calc(100vh - 150px);overflow-y:auto;z-index:12;border-radius:16px;padding:12px;font-size:12px;display:flex;flex-direction:column;gap:8px}
@@ -149,7 +149,7 @@ OVERLAY = """<style>
 <div class="nm-ui">
 <div id="nm-pins"></div>
 <div id="nm-route" class="nm-panel"><span class="arr" id="nm-rarr"><svg viewBox="0 0 24 24"><path d="M12 3l7 9h-4.5v9h-5v-9H5z"/></svg></span><span><b id="nm-rname"></b><small id="nm-rdist"></small></span>
-  <button class="nm-pill" id="nm-rgo" style="display:none">Take me there</button><button class="nm-pill" id="nm-rview" style="display:none">View</button><button class="nm-btn" id="nm-rx" title="Stop the route"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
+  <button class="nm-pill" id="nm-rsf" style="display:none" title="Routes without steps or steep ramps" aria-pressed="false">Avoid steps</button><button class="nm-pill" id="nm-rgo" style="display:none">Take me there</button><button class="nm-pill" id="nm-rview" style="display:none">View</button><button class="nm-btn" id="nm-rx" title="Stop the route"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
 <div id="nm-toast" class="nm-panel" role="status"></div>
 <div id="nm-find"><div id="nm-hits"></div><input id="nm-q" type="search" placeholder="Search the room: sofa, lamp, bag ..." autocomplete="off"></div>
 <div id="nm-card" class="nm-panel"></div>

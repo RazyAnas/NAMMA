@@ -91,6 +91,8 @@ extra3d = (g, pr) => { if (R && R.pts && R.pts.length > 1) { g.beginPath(); R.pt
 
 // ---- route: A* on the walkable grid from where the camera is, redone as the visitor moves; distance left; arrival ----
 // goal: {id, name, pos, approach?, view?: annotation index of an object}. R: {pts, fine, len} of the current route.
+// "Avoid steps" (10 Dec): routes without a step or a steep ramp, for a wheelchair, a trolley or tired legs. Kept for the visitor.
+let stepFree = false; try { stepFree = localStorage.getItem('nammaStepFree') === '1'; } catch (e) {}
 const bar = $('nm-route'), rname = $('nm-rname'), rdist = $('nm-rdist'), rarr = $('nm-rarr'), rview = $('nm-rview'), rgo = $('nm-rgo'), pathEl = $('nm-path'), ribH = pathEl.children[0], chH = pathEl.children[1], ribV = pathEl.children[2], chV = pathEl.children[3], behind = $('nm-behind');
 let R = null, arrived = null, lastPlan = 0, lastAt = null;
 const ARRIVE = 1.0, BAND = 0.55;                                                           // metres: arrival distance, the band's width
@@ -107,13 +109,13 @@ function fineOf(pts) { const out = []; for (let i = 1; i < pts.length; i++) { co
 // one step of the route loop; false when the route had to be given up
 function tick(force) { if (!goal) return false; const c = camState(); if (!c) return true; const e = ends(goal), now = Date.now();
   const moved = !lastAt || Math.hypot(c.x - lastAt[0], c.z - lastAt[1]) > 0.25;
-  if (nav && (force || (moved && now - lastPlan > 400))) { lastPlan = now; lastAt = [c.x, c.z]; const r = route(nav, [c.x, c.z], e);
-    if (r.ok) { const fine = fineOf(r.points); R = { pts: r.points, fine, len: r.length + r.from, rb: ribbon(fine, BAND), hid: null }; rgo.style.display = canAuto() || canGlide() ? '' : 'none'; plans.forEach((pl) => pl.line.setAttribute('points', r.points.map((p) => P(p[0], p[2]).map((v) => v.toFixed(1)).join(',')).join(' '))); }
+  if (nav && (force || (moved && now - lastPlan > 400))) { lastPlan = now; lastAt = [c.x, c.z]; const r = route(nav, [c.x, c.z], e, 3, { stepFree });
+    if (r.ok) { const fine = fineOf(r.points); R = { pts: r.points, fine, len: r.length + r.from, steps: r.steps || 0, rb: ribbon(fine, BAND), hid: null }; rgo.style.display = canAuto() || canGlide() ? '' : 'none'; plans.forEach((pl) => pl.line.setAttribute('points', r.points.map((p) => P(p[0], p[2]).map((v) => v.toFixed(1)).join(',')).join(' '))); }
     else if (!R) { const nm = goal.name; stopRoute();
-      toast(r.reason === 'unreachable' ? `No walkable way to ${nm} from here.` : r.reason === 'target-off-floor' ? `${nm} is not next to any floor that was filmed: no route.` : 'No walkable floor in this tour: no route.', false, 6000); return false; } }
+      toast(r.reason === 'steps-only' ? `The only way to ${nm} has steps. Turn off "Avoid steps" to see it.` : r.reason === 'unreachable' ? `No walkable way to ${nm} from here.` : r.reason === 'target-off-floor' ? `${nm} is not next to any floor that was filmed: no route.` : 'No walkable floor in this tour: no route.', false, 6000); return false; } }
   else if (!nav) R = { pts: null, fine: null, len: Math.hypot(c.x - e[0], c.z - e[1]) };          // no grid: straight-line distance only
   const d = Math.hypot(c.x - e[0], c.z - e[1]), len = R ? R.len : d;
-  rdist.textContent = (len < 10 ? len.toFixed(1) : Math.round(len)) + ' m' + (nav ? ' · ' + walkTime(len) : ' (straight line)');
+  rdist.textContent = (len < 10 ? len.toFixed(1) : Math.round(len)) + ' m' + (nav ? ' · ' + walkTime(len) : ' (straight line)') + (R && R.steps ? ` · ${R.steps} step${R.steps > 1 ? 's' : ''}` : stepFree && nav && nav.floor ? ' · no steps' : '');
   if (R && R.fine) R.hid = hiddenParts(R.fine, [c.x, c.z], inOutline(c.x, c.z) ? walls : [], nav);                     // which of it is behind a wall from here
   const nx = R && R.pts ? (R.pts.find((p) => Math.hypot(p[0] - c.x, p[2] - c.z) > 0.6) || R.pts[R.pts.length - 1]) : [e[0], 0, e[1]];      // the next turn: where the arrow points
   rarr.style.transform = `rotate(${(Math.atan2(nx[2] - c.z, nx[0] - c.x) - Math.atan2(c.fz, c.fx)) * 180 / Math.PI}deg)`;
@@ -144,6 +146,11 @@ function autoStep() { const v = window.viewer, w = window.nammaWalk, c = camStat
 rgo.onclick = (e) => { e.stopPropagation(); if (auto || gl) { stopAuto(); stopGlide(); } else if (!startGlide()) startAuto(); };   // the glide; the push-walk where it cannot run
 addEventListener('keydown', (e) => { if ((auto || gl) && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '') && /^(Key[WASD]|Arrow|Space|Escape)/.test(e.code || '')) { stopAuto(); stopGlide(); } }, true);
 addEventListener('pointerdown', (e) => { if ((auto || gl) && e.target && e.target === view()) { stopAuto(); stopGlide(); } }, true);
+// the switch shows only on a tour whose floor is not all on one level (a flat room has no steps to avoid)
+{ const sf = $('nm-rsf'), levels = () => { if (!nav || !nav.floor) return false; let lo = Infinity, hi = -Infinity; for (let i = 0; i < nav.floor.length; i++) if (nav.grid[i]) { const f = nav.floor[i]; if (f < lo) lo = f; if (f > hi) hi = f; } return hi - lo > 0.12; };
+  const show = () => { sf.style.display = levels() ? '' : 'none'; sf.classList.toggle('on', stepFree); sf.setAttribute('aria-pressed', String(stepFree)); };
+  sf.onclick = (e) => { e.stopPropagation(); stepFree = !stepFree; try { localStorage.setItem('nammaStepFree', stepFree ? '1' : '0'); } catch (x) {} show(); R = null; lastPlan = 0; tick(true); };
+  setTimeout(show, 0); addEventListener('nm-nav', show); }
 $('nm-rx').onclick = (e) => { e.stopPropagation(); stopRoute(); }; rview.onclick = (e) => { e.stopPropagation(); if (goal && goal.view != null) go(goal.view); };
 // the 3D view, every frame: the route as a band on the floor with arrow heads sliding the way to go, drawn in perspective (each
 // edge point through the camera's own projection); the pins. What the visitor cannot see from where they stand (a wall in

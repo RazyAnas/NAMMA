@@ -267,3 +267,45 @@ test('search: a request in front of the words is not searched for ("take me to t
   assert.deepEqual(C.parseSpatial('safety within 1.5 m of spot 3.'), { kind: 'within', r: 1.5, anchor: 'spot 3', what: 'safety' });
   assert.equal(C.parseSpatial('take me to the window'), null);
 });
+
+// ---- stepped floors (10 Dec, lecture halls): the search uses the floor heights ---------------------------------------------------
+// A hall 6 x 4 m: six tiers along x (each 1 m deep, `rise` m higher than the one before) for z < 2.8, a ramp aisle for z >= 3
+// that climbs evenly to the top tier, and between them a rail with a gap at the start of every tier, where ramp and tier are
+// level. ramp=false: no aisle at all (the hall can only be climbed tier by tier).
+function hall(rise, ramp = true) { const w = 60, h = 40, g = new Uint8Array(w * h), f = new Uint8Array(w * h), base = 0;
+  const put = (x, z, y) => { g[z * w + x] = 1; f[z * w + x] = Math.round((y - base) * 20) + 1; };
+  for (let z = 0; z < 28; z++) for (let x = 0; x < w; x++) put(x, z, rise * Math.floor(x / 10));
+  if (ramp) { for (let z = 30; z < h; z++) for (let x = 0; x < w; x++) put(x, z, rise * x / 10);
+    for (let t = 0; t < 6; t++) for (let z = 28; z < 30; z++) for (const x of [10 * t, 10 * t + 1]) put(x, z, rise * t); }
+  return C.makeNav({ x0: 0, z0: 0, cell: 0.1, w, h, floor_base: base }, g, f); }
+const maxStep = (nav, r) => { let m = 0; const c = r.points.map((p) => C.cellOf(nav, p[0], p[2]));    // largest height change between cells along a route
+  for (let i = 1; i < c.length; i++) { const n = Math.max(Math.abs(c[i][0] - c[i - 1][0]), Math.abs(c[i][1] - c[i - 1][1]));
+    for (let k = 1; k <= n; k++) { const a = [Math.round(c[i - 1][0] + (c[i][0] - c[i - 1][0]) * (k - 1) / n), Math.round(c[i - 1][1] + (c[i][1] - c[i - 1][1]) * (k - 1) / n)],
+      b = [Math.round(c[i - 1][0] + (c[i][0] - c[i - 1][0]) * k / n), Math.round(c[i - 1][1] + (c[i][1] - c[i - 1][1]) * k / n)];
+      m = Math.max(m, Math.abs(C.floorAt(nav, b[0], b[1]) - C.floorAt(nav, a[0], a[1]))); } }
+  return m; };
+
+test('stepped hall: 0.15 m tiers are climbed step by step, and the steps are counted', () => {
+  const nav = hall(0.15), r = C.route(nav, [0.5, 1.0], [4.5, 1.0]);
+  assert.ok(r.ok); assert.equal(r.steps, 4); assert.ok(r.length < 4.6, 'straight up the tiers: ' + r.length);
+  assert.ok(Math.abs(r.points[r.points.length - 1][1] - 0.6) < 0.03, 'the route ends on the fifth tier, 0.6 m up');
+  assert.ok(maxStep(nav, r) <= 0.16, 'no leg is drawn across more than one riser at a time');
+});
+
+test('stepped hall: step-free takes the ramp, has no step, and says "steps-only" where there is no ramp', () => {
+  const nav = hall(0.15), a = [0.5, 1.0], b = [4.5, 1.0], usual = C.route(nav, a, b), free = C.route(nav, a, b, 3, { stepFree: true });
+  assert.ok(free.ok && free.stepFree); assert.equal(free.steps, 0); assert.ok(maxStep(nav, free) <= 0.06);
+  assert.ok(free.length > usual.length + 2, `the ramp is the long way round: ${free.length.toFixed(1)} m against ${usual.length.toFixed(1)} m`);
+  assert.ok(free.points.some((p) => p[2] >= 3.0), 'it goes through the aisle');
+  const stairsOnly = hall(0.15, false); assert.ok(C.route(stairsOnly, a, b).ok);
+  assert.equal(C.route(stairsOnly, a, b, 3, { stepFree: true }).reason, 'steps-only');
+});
+
+test('stepped hall: a 0.3 m tier edge is never crossed; the way up is the ramp', () => {
+  const nav = hall(0.3), a = [0.5, 1.0], b = [4.5, 1.0], r = C.route(nav, a, b);
+  assert.ok(r.ok, 'the ramp joins the tiers'); assert.ok(r.points.some((p) => p[2] >= 3.0)); assert.ok(maxStep(nav, r) <= 0.16);
+  const flat = C.makeNav({ x0: 0, z0: 0, cell: 0.1, w: nav.w, h: nav.h }, nav.grid, null), old = C.route(flat, a, b);   // as before 10 Dec
+  assert.ok(old.ok && old.length < 4.6 && !old.points.some((p) => p[2] >= 3.0), 'without heights the route went straight over the edges');
+  assert.equal(C.route(hall(0.3, false), a, b).reason, 'unreachable');                       // no ramp: the upper tiers cannot be reached
+  assert.equal(C.sight(nav, [5, 10], [15, 10]), false); assert.equal(C.sight(nav, [2, 10], [8, 10]), true);   // sight stops at an edge
+});

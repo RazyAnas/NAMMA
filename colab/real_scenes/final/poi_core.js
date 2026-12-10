@@ -95,9 +95,16 @@ export function snap(nav, x, z, maxM = Infinity) { const [cx, cz] = cellOf(nav, 
 
 // A*: 8 directions, never diagonally past a corner (both side cells must be walkable), each step dearer near obstacles so the
 // route keeps to the middle of a corridor where it can. Returns the cells from start to goal, or null (no way).
+// Floor heights (10 Dec, stepped lecture halls): the grid stores the floor under every cell, and until now the search ignored
+// it, so a route could cross the edge of a tier. Now a move to a neighbour more than STEP_MAX up or down is not a move, a step
+// (over STEP_FLAT) costs STEP_COST times a flat move, and with opt.stepFree no step is taken at all and the floor may not
+// rise or fall more than RAMP_MAX over the last RAMP_RUN cells (a ramp passes, stairs and tiers do not).
 const NEAR = 4, NEAR_W = 1.5;                                     // cells of extra clearance wanted (0.4 m); how much it is worth
+export const STEP_MAX = 0.21, STEP_FLAT = 0.06, STEP_COST = 3, RAMP_RUN = 6, RAMP_MAX = 0.11;   // metres (heights are stored in 5 cm steps)
 const dear = (nav, i) => 1 + NEAR_W * Math.max(0, NEAR - nav.clear[i]) / NEAR;
-export function astar(nav, s, g) { const { w, h, grid } = nav, n = w * h, S = s[1] * w + s[0], G = g[1] * w + g[0];
+// may a walker go from cell index c to its neighbour i? (heights only; walkability and corners are checked by the caller)
+export const stepOk = (nav, c, i, opt) => { if (!nav.floor) return true; const d = Math.abs(nav.floor[i] - nav.floor[c]); return d <= (opt && opt.stepFree ? STEP_FLAT : STEP_MAX); };
+export function astar(nav, s, g, opt) { const { w, h, grid } = nav, n = w * h, S = s[1] * w + s[0], G = g[1] * w + g[0], fl = nav.floor, free = !!(opt && opt.stepFree);
   if (!walkable(nav, s[0], s[1]) || !walkable(nav, g[0], g[1])) return null; if (S === G) return [s];
   const gs = new Float32Array(n).fill(Infinity), from = new Int32Array(n).fill(-1), shut = new Uint8Array(n), heap = [], hk = [];
   const push = (i, f) => { let k = heap.length; heap.push(i); hk.push(f);
@@ -106,21 +113,30 @@ export function astar(nav, s, g) { const { w, h, grid } = nav, n = w * h, S = s[
       for (;;) { let c = 2 * k + 1; if (c >= m) break; if (c + 1 < m && hk[c + 1] < hk[c]) c++; if (hk[c] >= lf) break; heap[k] = heap[c]; hk[k] = hk[c]; k = c; }
       heap[k] = li; hk[k] = lf; } return top; };
   const gx = g[0], gz = g[1], H = (i) => { const dx = Math.abs(i % w - gx), dz = Math.abs(((i / w) | 0) - gz); return dx + dz - 0.5858 * Math.min(dx, dz); };
+  const back = (c, k) => { for (; k > 0 && from[c] >= 0; k--) c = from[c]; return c; };          // the cell k moves back along the way here
   gs[S] = 0; push(S, H(S));
   while (heap.length) { const c = pop(); if (c === G) break; if (shut[c]) continue; shut[c] = 1; const cx = c % w, cz = (c / w) | 0;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dz) continue; const x = cx + dx, z = cz + dz;
       if (x < 0 || z < 0 || x >= w || z >= h) continue; const i = z * w + x; if (!grid[i] || shut[i]) continue;
       if (dx && dz && (!grid[cz * w + x] || !grid[z * w + cx])) continue;                        // no cutting a corner
-      const t = gs[c] + (dx && dz ? 1.4142 : 1) * 0.5 * (dear(nav, c) + dear(nav, i));
+      let k = 1;
+      if (fl) { const d = Math.abs(fl[i] - fl[c]); if (d > (free ? STEP_FLAT : STEP_MAX)) continue;   // a tier edge, a drop: not a move
+        if (dx && dz && (!stepOk(nav, c, cz * w + x, opt) || !stepOk(nav, c, z * w + cx, opt))) continue;   // nor diagonally past one
+        if (free && Math.abs(fl[i] - fl[back(c, RAMP_RUN - 1)]) > RAMP_MAX) continue;              // too steep for wheels
+        if (d > STEP_FLAT) k = STEP_COST; }                                                       // a step: taken only when it pays
+      const t = gs[c] + k * (dx && dz ? 1.4142 : 1) * 0.5 * (dear(nav, c) + dear(nav, i));
       if (t < gs[i]) { gs[i] = t; from[i] = c; push(i, t + H(i)); } } }
   if (from[G] < 0) return null; const out = []; for (let i = G; i >= 0; i = from[i]) { out.push([i % w, (i / w) | 0]); if (i === S) break; }
   return out.reverse(); }
 
-// straight sight between two cells over walkable cells only that keep `min` cells clear of obstacles (never past a corner)
+// straight sight between two cells over walkable cells only that keep `min` cells clear of obstacles (never past a corner),
+// and, where the floor heights are known, without a step on the way (so a route is never straightened across a tier edge:
+// steps stay where the search put them)
 export function sight(nav, a, b, min = 0) { const dx = b[0] - a[0], dz = b[1] - a[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dz) * 3)); let px = a[0], pz = a[1];
   for (let k = 0; k <= n; k++) { const x = Math.round(a[0] + dx * k / n), z = Math.round(a[1] + dz * k / n);
     if (!walkable(nav, x, z) || nav.clear[z * nav.w + x] < min) return false;
-    if (x !== px && z !== pz && (!walkable(nav, x, pz) || !walkable(nav, px, z))) return false; px = x; pz = z; }
+    if (x !== px && z !== pz && (!walkable(nav, x, pz) || !walkable(nav, px, z))) return false;
+    if (nav.floor && Math.abs(nav.floor[z * nav.w + x] - nav.floor[pz * nav.w + px]) > STEP_FLAT) return false; px = x; pz = z; }
   return true; }
 
 // fewer, straighter legs: from each kept cell jump to the furthest later cell in sight. The clearance asked of a shortcut is
@@ -136,11 +152,17 @@ export function smooth(nav, cells) { if (cells.length < 3) return cells.slice();
 export const pathLength = (pts) => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]); return s; };
 
 // from (x, z) to (x, z): {ok, points [[x, y, z] ...] on the floor, length m, from/to snap distances} or {ok: false, reason}
-export function route(nav, a, b, maxSnap = 3) { const s = snap(nav, a[0], a[1]), g = snap(nav, b[0], b[1], maxSnap);
+// opt.stepFree: no steps, no steep ramps (a wheelchair, a trolley); the answer then says how many steps the usual way has
+export function route(nav, a, b, maxSnap = 3, opt) { const s = snap(nav, a[0], a[1]), g = snap(nav, b[0], b[1], maxSnap);
   if (!s) return { ok: false, reason: 'no-floor' }; if (!g) return { ok: false, reason: 'target-off-floor' };
-  const cells = astar(nav, [s.ix, s.iz], [g.ix, g.iz]); if (!cells) return { ok: false, reason: 'unreachable' };
+  const cells = astar(nav, [s.ix, s.iz], [g.ix, g.iz], opt);
+  if (!cells) return { ok: false, reason: opt && opt.stepFree && astar(nav, [s.ix, s.iz], [g.ix, g.iz]) ? 'steps-only' : 'unreachable' };
   const pts = smooth(nav, cells).map(([ix, iz]) => { const [x, z] = centre(nav, ix, iz); return [x, floorAt(nav, ix, iz), z]; });
-  return { ok: true, points: pts, length: pathLength(pts), from: s.d, to: g.d, cells: cells.length }; }
+  return { ok: true, points: pts, length: pathLength(pts), from: s.d, to: g.d, cells: cells.length, steps: stepsOn(nav, cells), stepFree: !!(opt && opt.stepFree) }; }
+// how many steps a walk over these cells takes (a change of floor height over STEP_FLAT between two cells)
+export function stepsOn(nav, cells) { if (!nav.floor) return 0; let n = 0;
+  for (let i = 1; i < cells.length; i++) if (Math.abs(nav.floor[cells[i][1] * nav.w + cells[i][0]] - nav.floor[cells[i - 1][1] * nav.w + cells[i - 1][0]]) > STEP_FLAT) n++;
+  return n; }
 
 // ---- test obstacles: a disc of floor made non-walkable (a copy of the grid; the file's grid is never changed) ----------------
 // grid: Uint8Array of nav (1 = walkable); x, z, r in metres. Returns how many walkable cells were blocked.

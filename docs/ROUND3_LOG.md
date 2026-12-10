@@ -10,7 +10,7 @@ line under "Proof".
 | # | Item | Status |
 |---|---|---|
 | 1 | Hall-scale Day 1: `venue` preset from a timed rehearsal, preview twin within 30 min, second capture as insurance | not started (needs rehearsal 1 video from the team) |
-| 2 | Routes that respect tiers; step-free; nearest exit | not started |
+| 2 | Routes that respect tiers; step-free; nearest exit | **code done and tested on synthetic halls; no real stepped scan yet** |
 | 3a | Collision you can trust (seen means solid) + walk test | **code done and tested; live trial pending** |
 | 3 | First picture on a phone in under 3 s (streamed format, coarse level first) | not started |
 | 4 | AR the judge walks: two-tap lock, redone guidance screen | in progress in its own session (branch from `round3/finale`) |
@@ -75,3 +75,24 @@ Files: `colab/real_scenes/final/collide.py` (new), `make_tour.py` (`collision()`
   by itself show the annoyance is fixed.
 - The rule that removes "a surface the picture does not show" (render the splat, compare) is not built; it needs a GPU.
 - Open sides and the tunnel are proven on synthetic rooms only: the live tour has no open side.
+
+### 10 Dec: item 2, routes on stepped floors
+- **What was wrong (read in the code):** the route grid stores the floor height under every cell, but the browser's search
+  (`poi_core.js` `astar`, `sight`) never looked at it, so a route could be drawn straight across the edge of a tier. And in
+  `navgrid.py` "what can be stepped on" was 0.15 m: a 0.17 m riser blocked a strip of every tread, so tiers joined only
+  where the camera had walked.
+- **Built:**
+  - `astar`: a move to a neighbour more than 0.21 m up or down is not a move; a step costs 3 flat moves; `sight` stops at
+    a step, so smoothing never straightens a route over an edge.
+  - `route(nav, a, b, maxSnap, {stepFree})`: with step-free, no step at all and no rise over 0.11 m in 0.6 m (a ramp passes,
+    stairs and tiers do not); it answers `steps-only` when the only way has steps. Every route reports its number of steps.
+  - "Avoid steps" switch in the route bar (`make_tour.py`, `poi_overlay.js`), shown only on tours whose floor has more than
+    one level; the choice is kept in the browser; the bar shows "4 steps" or "no steps".
+  - `navgrid.py`: step height 0.20 m (`NAV_STEP` to change it).
+  - "Nearest exit" already existed as a search ("nearest exit", Round 2): nothing to build.
+- **Proof:** `tests/browser/poi_e2e.mjs`: 19 passed (3 new: tiers climbed and counted; step-free takes the ramp or says
+  steps-only; a 0.3 m edge is never crossed and the route goes by the ramp, where the old search went straight over it).
+  `tests/v3/test_navgrid.py`: 14 passed (1 new: a five-tier hall with 0.17 m risers is one floor at 0.20 m and was cut
+  off at 0.15 m). All of `tests/v3`: 146 passed.
+- **Not proven:** no real stepped room has gone through the pipeline. Whether the viewer's walk mode climbs a 0.17 m riser
+  on the collision mesh is unknown (the route can be right and the walker still stick). That needs the rehearsal video.
