@@ -1158,27 +1158,57 @@ def head(html, fmt, bud=4, levels=False, poster=None):
              'body:has(#nm-fp[style*="flex"]) #nm-load,body:has(#nm-help[style*="flex"]) #nm-load{visibility:hidden}'
              # a picture of the room behind the spinner from the first moment (a filmed frame, blurred and dimmed), not a black screen
              '#nm-load .p{position:absolute;inset:-48px;z-index:-1;background:#111 center/cover no-repeat;filter:blur(18px) brightness(.5)}'
-             '#nm-sharp{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 76px);transform:translateX(-50%);z-index:24;display:none;'   # above the viewer's bar: clear of the floor plan and search on a phone
-             
-             'align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:15px;background:rgba(0,0,0,.55);color:#e0dcdd;'
-             'font:12px Arial,sans-serif;pointer-events:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}'
-             '#nm-sharp i{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.2);border-top-color:#e8a96b;animation:nmspin .9s linear infinite}'
-             '#nm-load i{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:#e8a96b;'
-             'animation:nmspin .9s linear infinite}#nm-load small{color:#aaa;font-size:12px;max-width:440px;line-height:1.5}'
-             'body.namma-fail #nm-load{display:flex}body.namma-fail #nm-load i{display:none}'
+             # Owner, 10 Dec: "if the model is not loaded, [the] loading full model indication with % should be at the center".
+             # Two phases, one place (the centre), always a number: 1. the cover, "Loading the room NN%", until the first picture;
+             # 2. on a streamed tour, a small pill "Loading full detail NN%" over the live scene until every piece is in. The pill
+             # takes no taps (the room is already usable) and leaves by itself.
+             '#nm-sharp{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:24;display:none;'
+             'align-items:center;gap:10px;height:44px;padding:0 18px 0 12px;border-radius:22px;background:rgba(17,17,17,.72);color:#f3efef;'
+             'font:600 14px Arial,sans-serif;pointer-events:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);'
+             'box-shadow:0 4px 18px rgba(0,0,0,.35);white-space:nowrap;transition:opacity .5s}'
+             '#nm-sharp.ok{opacity:0}#nm-sharp b{font-variant-numeric:tabular-nums;min-width:38px;text-align:right;color:#f0b77c}'
+             '#nm-sharp i,#nm-load .r i{--p:0;border-radius:50%;background:conic-gradient(#e8a96b calc(var(--p)*1%),rgba(255,255,255,.2) 0);'
+             '-webkit-mask:radial-gradient(farthest-side,transparent 64%,#000 66%);mask:radial-gradient(farthest-side,transparent 64%,#000 66%)}'
+             '#nm-sharp i{width:22px;height:22px}'
+             '#nm-load .r{position:relative;width:84px;height:84px}#nm-load .r i{position:absolute;inset:0}'
+             '#nm-load .r i.s{background:conic-gradient(#e8a96b 25%,rgba(255,255,255,.14) 0);animation:nmspin .9s linear infinite}'   # no number yet: it spins
+             '#nm-load .r em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 20px Arial,sans-serif;'
+             'font-style:normal;font-variant-numeric:tabular-nums;color:#f3efef}#nm-load b{font-size:16px}'
+             '#nm-load small{color:#bbb;font-size:13px;max-width:440px;line-height:1.5;min-height:1.5em}'
+             'body.namma-fail #nm-load{display:flex}body.namma-fail #nm-load .r{display:none}'
+             '@media (prefers-reduced-motion:reduce){#nm-load .r i.s{animation:none}#nm-sharp{transition:none}}'
              '@keyframes nmspin{to{transform:rotate(360deg)}}</style>'
              # 29 Nov, tester: "stuck on Loading the room" in a browser with no 3D graphics (no WebGL, no WebGPU adapter): the viewer
              # throws "Failed to create a graphics device" and stops; the spinner ran for 2 min. Now: say so, at once, and how to fix it.
              '<script>(function(){var POSTER=%POSTER%,t0=Date.now(),L=null,bad=false,k=0,R=/graphics device|webgl|webgpu/i,'
              # streamed tours: "Sharpening" while pieces of the model are still arriving (2.5 s without a new one = done)
-             'lodT=0,lodN=0;try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(/\\/lod\\//.test(e.name)){lodT=Date.now();lodN++;}});}).observe({type:"resource",buffered:true});}catch(e){}'
-             'var sharp=function(d){if(!lodN)return;var s=document.createElement("div");s.id="nm-sharp";s.setAttribute("role","status");s.innerHTML="<i></i>Sharpening";d.appendChild(s);s.style.display="flex";'
-             'window.nammaSharp={done:null};var j=setInterval(function(){if(Date.now()-lodT>2500){clearInterval(j);s.remove();window.nammaSharp.done=Date.now()-t0;}},300);};var k9=0,'
+             'lodT=0,lodN=0,F0=0,metaU=null;try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(/\\/lod\\//.test(e.name)){lodT=Date.now();lodN++;'
+             # how many files the finest level has (the model's own index, already in the browser's cache): the percentage can
+             # then move with every file that arrives, not only when a whole piece is switched on
+             'if(!metaU&&/lod-meta\\.json/.test(e.name)){metaU=e.name;fetch(metaU).then(function(r){return r.json();}).then(function(m){var S={},w=function(n){'
+             'if(n.lods&&n.lods["0"])S[n.lods["0"].file]=1;(n.children||[]).forEach(w);};w(m.tree);F0=8*Object.keys(S).length;}).catch(function(){});}'
+             '}});}).observe({type:"resource",buffered:true});}catch(e){}'
+             # The viewer (engine 2.23, GSplatAssetLoader) fetches a streamed model two pieces at a time; measured on the switch room
+             # (10 Dec, laptop, 8 runs): all detail in after 42-81 s with 2, 15-18 s with 8-12, frame rate unchanged. 8 here, 6 on phones.
+             'ld=null,CONC=(navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<700)?6:8,'
+             'eng=setInterval(function(){try{var A=window.app,g=A&&A.systems&&A.systems.gsplat,l,i,o;if(!g)return;'
+             'if(ld===null){ld=-1;g.on("frame:ready",function(c,y,r,n){ld=n;});}'          # pieces asked for and not yet shown
+             'l=A.assets.list();for(i=0;i<l.length;i++){o=l[i].resource&&l[i].resource.octree;if(o&&o.assetLoader){o.assetLoader.maxConcurrentLoads=CONC;window.nammaConc=CONC;clearInterval(eng);}}'
+             '}catch(e){}},50);setTimeout(function(){clearInterval(eng);},120000);'
+             'var sharp=function(d){if(!lodN)return;var s=document.createElement("div"),ts=Date.now(),pk=0,z=0,j,n0=lodN;s.id="nm-sharp";s.setAttribute("role","status");'
+             's.innerHTML="<i></i><span>Loading full detail</span><b>0%</b>";d.appendChild(s);s.style.display="flex";window.nammaSharp={done:null,pct:0};'
+             'var fin=function(){clearInterval(j);s.lastChild.textContent="100%";s.firstChild.style.setProperty("--p",100);window.nammaSharp.pct=100;'
+             'window.nammaSharp.done=Date.now()-t0;setTimeout(function(){s.classList.add("ok");},500);setTimeout(function(){s.remove();},1100);};'
+             'j=setInterval(function(){if(ld===null||ld<0){if(Date.now()-lodT>2500&&Date.now()-ts>4000)fin();return;}'   # no engine signal: the old rule
+             'pk=Math.max(pk,ld);var p=pk?Math.round(100*(1-ld/pk)):0;if(F0)p=Math.max(p,Math.min(96,Math.round(100*(lodN-n0)/F0)));'
+             'p=Math.max(window.nammaSharp.pct,Math.min(99,p));window.nammaSharp.pct=p;'
+             's.lastChild.textContent=p+"%";s.firstChild.style.setProperty("--p",p);'
+             'if(ld===0&&(pk>0||Date.now()-ts>3000)){if(++z>=4)fin();}else z=0;},250);};var k9=0,'
              'mk=function(d){L=document.createElement("div");L.id="nm-load";L.setAttribute("role","status");d.appendChild(L);'
-             'L.innerHTML="<div class=p></div><i></i><b>Loading the room</b><small>Getting everything ready…</small>";'
+             'L.innerHTML="<div class=p></div><div class=r><i class=s></i><em></em></div><b>Loading the room</b><small></small>";'
              'if(POSTER)L.firstChild.style.backgroundImage="url("+POSTER+")";},'
              'fail=function(){if(bad)return;bad=true;clearInterval(k);var go=function(){var d=document.body;if(!d)return setTimeout(go,100);if(!L)mk(d);'
-             'L.innerHTML="<i></i><b>This browser cannot show the 3D room</b><small>3D graphics (WebGL) are switched off or not available here. '
+             'L.innerHTML="<b>This browser cannot show the 3D room</b><small>3D graphics (WebGL) are switched off or not available here. '
              'Turn on hardware acceleration (Chrome or Edge: Settings, System, Use graphics acceleration), update the browser, '
              'or open this link on another device.</small>";d.classList.add("namma-fail");};go();};'
              'window.nammaNoGfx=function(){return bad;};'
@@ -1191,7 +1221,9 @@ def head(html, fmt, bud=4, levels=False, poster=None):
              'var t=document.querySelector(".sse-loadingText"),p=t&&/(\\d+)\\s*%/.exec(t.textContent||""),m=L.querySelector("small");'
              'var st=v&&v.state,q=new URLSearchParams(location.search);'
              'if(st&&st.hasCollisionOverlay&&q.get("showcollision")!=="0"&&!st.collisionOverlayEnabled)st.collisionOverlayEnabled=true;'
-             'if(p)m.textContent=p[1]+"%";else if(s>90&&!(st&&st.loaded))m.textContent="Taking longer than usual. Check your connection and reload.";'
+             'var pc=p?+p[1]:(st&&typeof st.progress==="number"?st.progress:null),ri=L.querySelector(".r i"),re=L.querySelector(".r em");'
+             'if(pc!==null&&pc>0&&ri){ri.className="";ri.style.setProperty("--p",pc);re.textContent=pc+"%";window.nammaLoadPct=pc;}'
+             'if(s>90&&!(st&&st.loaded))m.textContent="Taking longer than usual. Check your connection and reload.";'
              'if((st&&st.loaded)||s>120){d.classList.add("namma-ready","namma-show");clearInterval(k);window.nammaShown=Date.now()-t0;sharp(d);}},200);})();</script>')
     cover = cover.replace('%POSTER%', json.dumps('./' + poster) if poster else 'null')
     # Stable tour URLs can leave old assets in browser cache; version all changed files on each publish.

@@ -210,6 +210,48 @@ It is not a real phone: a mid-range Android will be slower at starting the 3D vi
   (the coarse level), and it stays soft in places until the stream ends: 38 s here without a throttle, over 60 s on 4G.
   The live tour shows nothing for 26 s on 4G and is then complete. Nothing about the live tour has been changed.
 
+### 10 Dec, 5:38 pm: the organisers' answers, and what they change
+Their words (WhatsApp, sent on by the owner): capture is on **15 Dec** by **one member**; the presentation is on **17 Dec in a room
+of the Lecture Hall Complex**; "till then you can train your model"; the Day 1 place is different and not decided, "you can expect
+a floor".
+- **Time is no longer the tight part.** About 40 hours lie between filming and the pitch. So: a `fast` run first as insurance
+  (a tour within the hour), then the `quality` recipe, and a second independent run on the other Kaggle account. The 30-minute
+  preview (item 1) drops from Must to nice-to-have.
+- **"A floor" means several rooms and a corridor**, not one hall. Item 10 (several videos, one venue) moves up to Must; the
+  whole-house test video (982 frames, 17 min) is the right stand-in and timing run 3 uses it.
+- **The pitch room is not the filmed place.** AR on the filmed floor can only be shown as a video, filmed there once the twin
+  exists (needs a second visit on 15 or 16 Dec: ask if that is allowed). For AR live in front of the judges, the pitch room or
+  the corridor outside it is scanned with `fast` on 16 or 17 Dec morning (55 minutes on the switch room). Both are prepared.
+- **One member films.** The capture guide is written for one person: the order of rooms, each doorway walked in and out,
+  one slow loop with the floor in frame, one tape measurement per room for the scale.
+
+### 10 Dec: owner's review of the streamed trial, and the answers
+Owner: streaming is fine but must be faster and smoother on phones; the UX is "very bad again", every change must follow UX
+principles; loading must show in the centre with a percentage until the full model is in; the taped window is about 1.76 m
+against 1.56-1.59 m in the tour; a second Hugging Face account is there for storage (secret `HUGGINGFACE_FINE_TOKEN`); earlier
+tours are not to be touched, new work goes on a new copy of the switch room; lists for approval with a short guide; nothing
+from scratch, adapt open-source code.
+- **Why "full detail" took so long: measured.** The viewer fetches a streamed model two pieces at a time
+  (`GSplatAssetLoader.maxConcurrentLoads = 2`, engine 2.23). On the trial link, laptop, 11 runs: 42, 48, 81 s and one over
+  90 s with 2; 26 s with 4; 16 and 18 s with 8; 15, 18, 25 s with 12; frame rate 48-58 in all. The page now sets 8 (6 on
+  phones). One run with 16 took 77 s while other tests shared the line, so 16 is not used.
+- **Loading in the centre with a number.** Before the first picture: the cover with a ring and "NN%". After it, on a streamed
+  tour: a pill in the centre, "Loading full detail NN%", which takes no taps and leaves when every piece is in. The number
+  moves with each arriving file (the model's index says how many the finest level has) and with the engine's own count of
+  pieces not yet shown. Local copy, laptop size: first picture 2.8 s, 0 -> 34 -> 81 -> 100 %, done at 12.3 s.
+- **Scale.** `v3/pois/20261127-1605.json` holds the taped window (1.76 m against 1.59 m read in the owner's screenshot,
+  k = 1.107): lengths were 10 % short, as the plan expected from a guessed phone height. Provisional: "about 1.76 m", and
+  the tap points are a guess; set exactly in the page (admin mode, ruler, Set scale). `merge_pois` now carries a repo scale
+  into a tour whose live file has none (test added).
+- **Second Hugging Face account.** A check that prints only yes/no (GitHub run 48561140841): another account, fine-grained
+  token, creates a static Space and writes files; it cannot read the first account's results store. So `tour_publish.py`
+  now uses two: results and link files stay with the first account, a new tour's Space is the second account's
+  (`HF_SPACE_TOKEN`); a tour published earlier is updated where it is. Not yet proven by a publish.
+- **Newer releases (research, links in the plan file):** viewer 1.44.0 / engine 2.24.3 (GPU time per frame down 35 % on an
+  iPhone 14 Pro, 17-21 % on an iPhone 12 Pro Max, no change on a Pixel 8 Pro, on the engine's own test scene), encoder
+  splat-transform 3.13.1 (smaller colour tables for the coarse levels). A publish can now name them (`PUBLISH.json` "env":
+  `TOUR_VIEWER`, `TOUR_ENGINE`, `TOUR_ST`). Not tried yet; our page code patches the viewer, so it needs its own trial copy.
+
 ### Things found that the team should know
 - The tour Spaces: `anasrazy/namma-tour` is full (1 GB); `namma-tour-2` holds about 700 MB of its 1 GB, about 270 MB of it
   trial copies from 26 Nov to 10 Dec. A hall tour on Day 1 may spill to a new Space (the code does that by itself, the link

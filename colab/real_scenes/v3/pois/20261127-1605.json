@@ -1,0 +1,11 @@
+{
+ "pois": [],
+ "scale": {
+  "k": 1.10692,
+  "taped": 1.76,
+  "raw": 1.59,
+  "name": "Window grille width (owner's tape, about 1.76 m; provisional)",
+  "at": "2026-12-10T12:30:00.000Z"
+ },
+ "note": "Places and scale kept in the repo for run 20261127-1605 (the switch room). 10 Dec: the owner taped the window at about 1.76 m; the tour's ruler read 1.59 m on the same edge (their screenshot), so lengths were 10 % short. Provisional until set exactly in the page (admin mode, ruler, Set scale)."
+}

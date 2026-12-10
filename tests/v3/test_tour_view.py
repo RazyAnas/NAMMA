@@ -153,3 +153,15 @@ def test_build_log_says_only_what_was_measured(tmp_path):
     t = tmp_path / 'tour'; t.mkdir(); json.dump(info, open(t / 'tour.json', 'w'))
     make_tour.write_build_log(str(t), budget, dict(heldout_psnr=29.5)); again = make_tour.write_build_log(str(t))        # a page-only update: no sources
     assert again['build_minutes'] == 93 and again['psnr_db'] == 29.5 and len(again['stages']) == 5 and json.load(open(t / 'build.json')) == again
+
+
+def test_a_scale_kept_in_the_repo_reaches_a_tour_without_one():
+    sys.path.insert(0, os.path.abspath(os.path.join(FIN, '..', 'v3')))
+    import tour_publish as tp
+    live = dict(pois=[dict(id='a')], removed=['x'])
+    built = dict(pois=[dict(id='a'), dict(id='b'), dict(id='x')], scale=dict(k=1.1, taped=1.76, raw=1.6), checks=[dict(name='door', taped=0.9, raw=0.82)])
+    m = tp.merge_pois(live, built)
+    assert [p['id'] for p in m['pois']] == ['a', 'b'] and m['scale']['k'] == 1.1 and m['checks'][0]['name'] == 'door'
+    live2 = dict(live, scale=dict(k=1.2, taped=2.0, raw=1.6667))                          # a scale set in the page wins
+    assert tp.merge_pois(live2, built)['scale']['k'] == 1.2
+    assert tp.merge_pois(None, built)['scale']['k'] == 1.1
