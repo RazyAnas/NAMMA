@@ -1368,6 +1368,18 @@ def build(run, tour, public, st='npx --no-install splat-transform'):
     v = PlyData.read(f"{run}/{os.environ.get('TOUR_MODEL', 'full/model.ply')}")['vertex'].data   # TOUR_MODEL=solid/clean.ply: cleaned
     bad = smear_mask(v, b, s) if os.environ.get('TOUR_SMEAR') == '1' else np.zeros(len(v), bool)
     PlyData([PlyElement.describe(v[~bad], 'vertex')]).write(f'{tour}/clean.ply'); print(f'smears removed: {bad.sum()} of {len(v)}', flush=True)
+    # TOUR_FLOATERS=1: splat-transform's voxel floater filter (-F) as its own pass. It voxelises on a graphics device (11 Dec: with
+    # `-g cpu` it stops with "filterFloaters requires a createDevice function"), so it is tried with the runner's software Vulkan
+    # driver; where no device answers, the tour is built without it and the log says so.
+    if os.environ.get('TOUR_FLOATERS') == '1':
+        n0, done = int((~bad).sum()), False
+        for g in ([os.environ['TOUR_GPU']] if os.environ.get('TOUR_GPU') else ['', '-g 0', '-g 1']):
+            r = subprocess.run(f'{st} -w {g} {tour}/clean.ply -F {tour}/clean_f.ply', shell=True, capture_output=True, text=True)
+            print(f'floater filter [{g or "default device"}]: exit {r.returncode}\n' + '\n'.join((r.stdout + r.stderr).strip().splitlines()[-12:]), flush=True)
+            if r.returncode == 0 and os.path.exists(f'{tour}/clean_f.ply'):
+                n1 = len(PlyData.read(f'{tour}/clean_f.ply')['vertex'].data); os.replace(f'{tour}/clean_f.ply', f'{tour}/clean.ply')
+                print(f'floater filter: {n0 - n1} of {n0} splats removed ({100 * (n0 - n1) / max(n0, 1):.2f} %)', flush=True); done = True; break
+        if not done: print('floater filter: no graphics device here, the tour is built WITHOUT it', flush=True)
     # colour: SOG's spherical-harmonics clustering takes hours on a CPU (150k splats: SH1 208 s, SH3 > 300 s, SH0 2 s), so the
     # tour is PlayCanvas compressed PLY with SH band 1 (view-dependent colour). Measured on run 4's held-out frames
     # (final/tour_fidelity.py, fidelity/20261027-0745) all 3 bands scored 2 dB higher, but the owner rejected that tour
@@ -1382,10 +1394,10 @@ def build(run, tour, public, st='npx --no-install splat-transform'):
         shutil.rmtree(f'{tour}/lod', ignore_errors=True); os.makedirs(f'{tour}/lod')   # streams full detail near the camera
     cmd = (f'{st} -w -g cpu {tour}/clean.ply -H {sh} -r {E[0]:.6f},{E[1]:.6f},{E[2]:.6f} -t {t[0]:.6f},{t[1]:.6f},{t[2]:.6f} -s {s:.6f} '
            + (f'-B {",".join(f"{x:.4f}" for x in b)} ' if os.environ.get('TOUR_CROP') == '1' else '')
-           + ('-F ' if os.environ.get('TOUR_FLOATERS') == '1' else '') + f'-N {tour}/full_t.ply' if fmt == 'lod' else
+           + f'-N {tour}/full_t.ply' if fmt == 'lod' else
            f'{st} -w -g cpu {tour}/clean.ply -H {sh} -r {E[0]:.6f},{E[1]:.6f},{E[2]:.6f} -t {t[0]:.6f},{t[1]:.6f},{t[2]:.6f} -s {s:.6f} '
            + (f'-B {",".join(f"{x:.4f}" for x in b)} ' if os.environ.get('TOUR_CROP') == '1' else '')
-           + ('-F ' if os.environ.get('TOUR_FLOATERS') == '1' else '') + f'-N {out}')
+           + f'-N {out}')
     print(cmd, flush=True); subprocess.run(cmd, shell=True, check=True); os.remove(f'{tour}/clean.ply')
     if fmt == 'lod':                                                       # levels: 100 % (LOD 0), then decimated copies
         lv = [x for x in os.environ.get('TOUR_LOD_LEVELS', '30,10,3').split(',') if x]; parts = [f'{tour}/full_t.ply -l 0']

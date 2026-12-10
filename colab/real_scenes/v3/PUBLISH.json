@@ -21,13 +21,14 @@
   "20261031-1528-c83619ed2c647e9986fe",
   "20261031-1528-eae460bf984645cbebc8"
  ],
- "n": 59,
+ "n": 60,
  "how": "",
- "note": "11 Dec, branch round3/finale: trial 7: a NEW copy (tour_r3clean) of the switch room rebuilt from the same model with splat-transform's voxel floater filter (-F, TOUR_FLOATERS=1), streamed format, same versions as tour_r3ux. One check of whether the filter runs on a runner without a GPU and what it removes; compared with tour_r3guide by the live check's spot scores and by eye. Other tours untouched.",
+ "note": "11 Dec, branch round3/finale: trial 7b: a NEW copy (tour_r3clean) of the switch room rebuilt from the same model with splat-transform 3.13.1's voxel floater filter as its own pass, on the runner's software Vulkan driver (trial 7 stopped: the filter needs a graphics device). If no device answers the build goes on without the filter and says so. Other tours untouched.",
  "format": "lod",
  "model": "solid/clean.ply",
  "sh": 3,
  "env": {
-  "TOUR_FLOATERS": "1"
+  "TOUR_FLOATERS": "1",
+  "TOUR_ST": "3.13.1"
  }
 }
