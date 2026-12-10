@@ -94,6 +94,13 @@ OVERLAY = """<style>
   .nm-pin span{order:-1;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.6);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
   .nm-pin.far span{display:none} .nm-pin.goal i{animation:nmpulse 1s ease-in-out infinite}
   /* help annotation menu card: anchored over its pin in the 3D view, opened by tapping the help pin */
+  #nm-ms{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 76px);z-index:10;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%}
+  #nm-ms svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round} #nm-ms.on{color:#1a1208;background:var(--nm-acc)}
+  body:has(.sse-settingsPanel:not(.sse-hidden)) #nm-ms,body:has(#nm-fp[style*="flex"]) #nm-ms,body:not(.namma-show) #nm-ms{display:none}
+  #nm-msv{position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none} #nm-msv line{stroke:var(--nm-acc);stroke-width:3;stroke-linecap:round;display:none;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
+  #nm-msv circle{fill:var(--nm-acc);stroke:#1a1208;stroke-width:2;display:none}
+  #nm-msl{position:fixed;left:0;top:0;z-index:11;display:none;align-items:center;gap:8px;padding:6px 12px;border-radius:14px;pointer-events:auto;white-space:nowrap}
+  #nm-msl b{font:700 16px Arial,sans-serif;color:var(--nm-light)} #nm-msl span{display:flex;gap:6px} body.nm-measuring canvas{cursor:crosshair}
   #nm-act{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 92px);transform:translateX(-50%);z-index:13;display:none;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:18px;max-width:calc(100vw - 24px);pointer-events:auto}
   #nm-act span{display:flex;flex-direction:column;min-width:0} #nm-act b{font:700 14px Arial,sans-serif;color:var(--nm-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
   #nm-act small{font:12px Arial,sans-serif;color:var(--nm-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw} #nm-act small:empty{display:none}
@@ -138,6 +145,7 @@ OVERLAY = """<style>
     #nm-hits{position:absolute;top:100%;left:0;right:0;margin:6px 0 0;flex-direction:column;max-height:45vh}
     /* phones: the route bar goes up too, under the floor plan and the search box: at the bottom it covered the joystick
        (measured 29 Nov at 375 x 812: route bar y 630-678, joystick y 620-724) */
+    #nm-ms{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 176px)}
     #nm-act{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none} #nm-act span{flex:1} #nm-act b,#nm-act small{max-width:none}
     #nm-route{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none} #nm-route>span:nth-child(2){flex:1} #nm-route b{max-width:none}
     #nm-admin{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 170px);max-height:44vh}}
@@ -158,6 +166,9 @@ OVERLAY = """<style>
 <div id="nm-toast" class="nm-panel" role="status"></div>
 <div id="nm-find"><div id="nm-hits"></div><input id="nm-q" type="search" placeholder="Search the room: sofa, lamp, bag ..." autocomplete="off"></div>
 <div id="nm-card" class="nm-panel"></div>
+<button class="nm-btn nm-panel" id="nm-ms" title="Measure a distance" aria-label="Measure a distance" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 16.5L16.5 3 21 7.5 7.5 21zM7 12.5l1.8 1.8M10 9.5l2.6 2.6M13 6.5l1.8 1.8"/></svg></button>
+<svg id="nm-msv"><line/><circle r="6"/><circle r="6"/></svg>
+<div id="nm-msl" class="nm-panel"><b></b><span><button class="nm-pill" id="nm-mss">Set scale</button><button class="nm-pill" id="nm-msc">Add check</button></span></div>
 <div id="nm-act" class="nm-panel" role="dialog" aria-label="At this place"><span><b></b><small></small></span><button class="nm-pill on" id="nm-actgo"></button><button class="nm-btn" id="nm-actx" title="Close"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
 <div id="nm-hcard" class="nm-panel"><button class="nm-btn x" id="nm-hcx" title="Close"><svg width="20" height="20" viewBox="0 0 24 24"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button><h2></h2><div class="bd"></div></div>
 <div id="nm-plan" class="nm-panel"><div class="wrap" id="nm-mini"></div><div class="bar"><span>Floor plan</span><span class="nm-group">

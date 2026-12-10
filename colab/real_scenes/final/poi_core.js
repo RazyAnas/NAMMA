@@ -235,7 +235,25 @@ export function makePoi(p, nav, now = Date.now()) { const pos = [r3(p.pos[0]), r
 export function readPois(j) { const l = j && Array.isArray(j.pois) ? j.pois : [];
   return l.filter(p => p && typeof p.id === 'string' && Array.isArray(p.pos) && p.pos.length === 3 && p.pos.every(Number.isFinite) && typeof p.name === 'string'); }
 // `removed`: ids the admin deleted, so a later publish of the tour does not bring a place the AI find made back (tour_publish.merge_pois)
-export const poisFile = (pois, now = Date.now(), removed = []) => ({ version: 1, frame: 'room-metres', updated: new Date(now).toISOString(), pois, removed });
+export const poisFile = (pois, now = Date.now(), removed = [], extra = null) => Object.assign({ version: 1, frame: 'room-metres', updated: new Date(now).toISOString(), pois, removed },
+  extra && extra.scale && extra.scale.taped ? { scale: extra.scale } : null, extra && extra.checks && extra.checks.length ? { checks: extra.checks } : null);
+// ---- real-world accuracy (10 Dec) ----
+// A camera solve has no scale: a tour's metres come from an assumed filming height (1.35 m), which can be 10 % out. One taped
+// length fixes it: the operator tapes a door, clicks its two edges in the tour and types the number. k = taped / measured,
+// and every length the page shows is multiplied by k. Further taped lengths check it: the accuracy sheet. Both live in
+// pois.json (keys `scale`, `checks`), so they are saved with the places and survive a republish.
+export function scaleOf(j) { const s = j && j.scale, k = s ? +s.k : NaN, ok = Number.isFinite(k) && k >= 0.5 && k <= 2 && +s.taped > 0 && +s.raw > 0;
+  return ok ? { k, taped: +s.taped, raw: +s.raw, name: String(s.name || '').slice(0, 60), at: typeof s.at === 'string' ? s.at.slice(0, 30) : null } : { k: 1, taped: null, raw: null, name: '', at: null }; }
+export function makeScale(taped, raw, name = '', now = Date.now()) { const k = taped / raw; if (!(taped > 0.05 && raw > 0.05 && k >= 0.5 && k <= 2)) return null;
+  return { k: Math.round(k * 1e5) / 1e5, taped: r3(taped), raw: Math.round(raw * 1e4) / 1e4, name: String(name || '').slice(0, 60), at: new Date(now).toISOString() }; }
+export const readChecks = (j) => (j && Array.isArray(j.checks) ? j.checks : []).filter((x) => x && +x.taped > 0 && +x.raw > 0).slice(0, 40)
+  .map((x) => ({ name: String(x.name || '').slice(0, 60), taped: +x.taped, raw: +x.raw }));
+// the accuracy sheet: each taped length against the same length in the twin (after the scale), the mean and the worst
+export function accuracy(scale, checks) { const k = (scale && scale.k) || 1, rows = (checks || []).map((x) => { const twin = x.raw * k, err = twin - x.taped;
+    return { name: x.name, taped: x.taped, twin: Math.round(twin * 1000) / 1000, err_cm: Math.round(err * 1000) / 10, err_pct: Math.round(err / x.taped * 1000) / 10 }; }), n = rows.length;
+  return { k, scaled: !!(scale && scale.taped), from: scale && scale.taped ? { name: scale.name, taped: scale.taped } : null, n, rows,
+    mean_abs_pct: n ? Math.round(rows.reduce((s, r) => s + Math.abs(r.err_pct), 0) / n * 10) / 10 : null, worst_cm: n ? Math.max(...rows.map((r) => Math.abs(r.err_cm))) : null }; }
+export const fmtLen = (m) => (m < 1 ? Math.round(m * 100) + ' cm' : m.toFixed(2) + ' m');
 // search words of a place, as the object layer's `words`
 export const poiWords = (p) => [p.name, p.category, p.note, p.linkLabel].filter(Boolean).join(' ').toLowerCase();
 

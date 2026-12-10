@@ -316,3 +316,15 @@ test('stepped hall: a 0.3 m tier edge is never crossed; the way up is the ramp',
   assert.equal(C.route(hall(0.3, false), a, b).reason, 'unreachable');                       // no ramp: the upper tiers cannot be reached
   assert.equal(C.sight(nav, [5, 10], [15, 10]), false); assert.equal(C.sight(nav, [2, 10], [8, 10]), true);   // sight stops at an edge
 });
+
+test('one taped length sets the scale; more taped lengths make the accuracy sheet', () => {
+  assert.deepEqual(C.scaleOf(null), { k: 1, taped: null, raw: null, name: '', at: null }); assert.equal(C.scaleOf({ scale: { k: 9, taped: 1, raw: 1 } }).k, 1, 'a scale more than 2x out is not believed');
+  assert.equal(C.makeScale(0.92, 0.2), null, 'more than 2x: the points or the number are wrong'); assert.equal(C.makeScale(0, 1), null);
+  const sc = C.makeScale(0.92, 0.815, 'Door width', 1700000000000); assert.ok(Math.abs(sc.k - 1.12883) < 1e-4); assert.equal(sc.at, '2023-11-14T22:13:20.000Z');
+  const f = C.poisFile([], 1700000000000, [], { scale: sc, checks: [{ name: 'Window', taped: 1.5, raw: 1.34 }, { name: 'Desk', taped: 1.2, raw: 1.05 }] });
+  assert.deepEqual(C.scaleOf(f), sc); assert.equal(C.readChecks(f).length, 2); assert.equal(C.readChecks({ checks: [{ taped: 0, raw: 1 }, null, 'x'] }).length, 0);
+  assert.equal('scale' in C.poisFile([], 1, [], { scale: C.scaleOf(null), checks: [] }), false, 'nothing taped: the file stays as it was');
+  const a = C.accuracy(C.scaleOf(f), C.readChecks(f)); assert.equal(a.n, 2); assert.equal(a.scaled, true); assert.equal(a.rows[0].twin, 1.513); assert.equal(a.rows[0].err_cm, 1.3); assert.equal(a.rows[1].err_cm, -1.5);
+  assert.equal(a.worst_cm, 1.5); assert.ok(Math.abs(a.mean_abs_pct - 1.05) < 0.11); assert.equal(C.accuracy(null, []).mean_abs_pct, null);
+  assert.equal(C.fmtLen(0.923), '92 cm'); assert.equal(C.fmtLen(3.456), '3.46 m');
+});
