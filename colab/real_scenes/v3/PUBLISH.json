@@ -1,6 +1,5 @@
 {
  "run": "20261127-1605",
- "from": "tour_r3ux",
  "dst": "tour_r3team",
  "url_name": "tour_r3team_url.txt",
  "head": true,
@@ -23,7 +22,8 @@
   "20261031-1528-c83619ed2c647e9986fe",
   "20261031-1528-eae460bf984645cbebc8"
  ],
- "n": 55,
+ "n": 56,
  "how": "",
- "note": "10 Dec, branch round3/finale: trial 5: a new copy of the switch room (read from tour_r3ux, kept as tour_r3team, its own link) with what the owner found missing: the assistant switched on (Ask NAMMA, Gemini through the team's relay, voice, 11 languages) and the team's 14 places and help cards (v3/pois/20261127-1605.json). Phone layout of the assistant fixed. Every earlier tour stays as it is."
+ "note": "10 Dec, branch round3/finale: trial 5b: the copy made an hour ago (tour_r3team, not yet handed over) updated where it is: automatic object labels out, as on the team tour (owner, 29 Nov: 'i want it back to six'; 5 of 6 labels were wrong). No other tour is touched.",
+ "same": true
 }

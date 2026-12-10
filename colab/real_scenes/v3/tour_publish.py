@@ -199,6 +199,12 @@ def publish(api, user, results_repo, run, tour_dir, say=print, url_path=None):
     except (OSError, ValueError): pass             # (a generated world has no overlay.json)
     kept = keep_pois(api_for(rapi, was[0]), was[0], was[1], tour_dir, say, repo_file=repo_pois) if was else keep_pois(api, sp, folder, tour_dir, say, repo_file=repo_pois)
     say('assistant (Ask NAMMA, voice):', switch_on(tour_dir) or 'off: no relay address in v3/AGENT.json')
+    if os.environ.get('TOUR_OBJECTS') != '1':       # automatic object labels stay out unless PUBLISH.json "env" asks for them: the
+        try:                                         # owner had them removed on 29 Nov ("i want it back to six"; 5 of 6 labels wrong)
+            here = os.path.dirname(os.path.abspath(__file__))     # and tours from this publish brought them back until 10 Dec
+            for d in (os.path.join(here, '..', 'final'), os.path.join(here, '..', '..', '..', 'scripts')): sys.path.insert(0, d)
+            import copy_tour; say('automatic object labels:', copy_tour.drop_objects(tour_dir))
+        except Exception as e: say('automatic object labels left as they were:', type(e).__name__, str(e)[:120])
     skip = ['plan.json'] + (['pois.json'] if kept is None else [])
     for k in range(1, 10):                         # a full free Space (1 GB) spills over to namma-tour-2, -3, ... (old links stay)
         try:
