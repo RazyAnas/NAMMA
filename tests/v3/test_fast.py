@@ -169,3 +169,25 @@ def test_mesh_cameras_are_spread_over_the_whole_walk():
     got = mesh_tsdf.pick_cameras(items, 100); idx = [g[0] for g in got]
     assert len(got) == 100 and idx == sorted(idx) and idx[0] == 0 and idx[-1] == 923
     assert max(np.diff(idx)) <= 10                                                        # no stretch of the walk is left out
+
+
+def test_ppisp_kind_swaps_the_colour_grid_only_when_ppisp_is_installed():
+    """11 Dec: kind 'ppisp' turns the colour grid off and PPISP on; without the package the run keeps the colour grid."""
+    import fast_patch
+    old = fast_patch.PPISP_OK
+    try:
+        fast_patch.PPISP_OK = True; r = fast_patch.recipe('ppisp+dense', 15000, True, None)
+        assert r['grid'] == '' and 'NM_PPISP=1' in r['env']
+        fast_patch.PPISP_OK = False; r = fast_patch.recipe('ppisp+dense', 15000, True, None)
+        assert r['grid'] == '--use-fused-bilagrid' and 'NM_PPISP' not in r['env'] and any('PPISP' in n for n in r['notes'])
+    finally: fast_patch.PPISP_OK = old
+
+
+def test_ppisp_patch_fits_the_trainer_lines_it_names(tmp_path):
+    """Every edit of ppisp_patch names lines of gsplat 1.5.3's trainer; a made-up trainer with exactly those lines is patched
+    once, and a second call changes nothing."""
+    import ppisp_patch
+    t = tmp_path / 'simple_trainer.py'; t.write_text('\n'.join(a for a, _ in ppisp_patch.EDITS))
+    assert ppisp_patch.patch(str(t)) is True; one = t.read_text()
+    assert ppisp_patch.patch(str(t)) is True and t.read_text() == one and one.count('NM_PPISP') == 1
+    (tmp_path / 'other.py').write_text('print(1)\n'); assert ppisp_patch.patch(str(tmp_path / 'other.py')) is False

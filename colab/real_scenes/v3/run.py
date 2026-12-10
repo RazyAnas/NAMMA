@@ -304,6 +304,13 @@ import fast_patch                                                               
 FASTP = fast_patch.patch(f'{EX}/simple_trainer.py'); say('fast training patched in:', FASTP)
 FBG = os.environ.get('FAST_DEPS') == '1' and sh('python -c "from fused_bilagrid import BilateralGrid, color_correct, slice, total_variation_loss"') == 0
 if os.environ.get('FAST_DEPS') == '1': say('fused colour grid:', 'installed' if FBG else 'NOT installed (the plain grid is used)')
+import ppisp_patch                                                                      # kind 'ppisp' (11 Dec): PPISP instead of the colour grid
+PPISP_ON = False
+if 'ppisp' in (os.environ.get('VARIANTS') or '') + (os.environ.get('FAST_KIND') or '') + (os.environ.get('BENCH') or ''):
+    sh(f'TORCH_CUDA_ARCH_LIST=7.5 pip install -q --no-build-isolation "{ppisp_patch.PIP}" 2>&1 | tail -3')   # compiles one CUDA kernel
+    PPISP_ON = sh('python -c "from ppisp import PPISP, PPISPConfig"') == 0 and bool(ppisp_patch.patch(f'{EX}/simple_trainer.py'))
+    say('PPISP (camera model instead of the colour grid):', 'installed and patched in' if PPISP_ON else 'NOT available (the colour grid is used)')
+fast_patch.PPISP_OK = PPISP_ON
 SPEED = os.environ.get('SPEED') == '1'; DENSE_NPZ = None; BENCH_OUT = {}; TIMES = {}      # SPEED: the speed check (v3/SPEED.json)
 if FAST and 'VARIANTS' not in os.environ:        # the fast recipe as the only model: it is done before a preview would be
     VARIANTS = [['full', int(os.environ.get('FAST_STEPS', 15000)), int(os.environ.get('FAST_CAP', 1_000_000)), os.environ.get('FAST_KIND', 'fbg+res0.5_0.6+dense')]]

@@ -105,6 +105,7 @@ def recipe(kind, steps, fused=True, dense=None):
     """Trainer settings for a variant kind such as 'fbg+thin3+res0.5_0.6+dense' (run.py VARIANTS / BENCH). Tokens:
       fbg          fused colour grid (the plain one if it did not build)        nobg   no colour grid
       thin<k>      train on every k-th training frame                           cache  frames kept in memory
+      ppisp        PPISP camera model instead of the colour grid (the grid if PPISP is not installed)
       res<s>_<f>   s of full size for the first f of the steps                  dense  dense start points (if they were made)
     Returns None for a kind without any of them (the stock recipe), else env (text for the command line), flags, grid (the
     colour-grid flag), scaler (for --steps-scaler with --max-steps NOMINAL: exactly `steps` steps) and notes."""
@@ -115,6 +116,12 @@ def recipe(kind, steps, fused=True, dense=None):
             if fused: grid = '--use-fused-bilagrid'
             else: notes.append('fused colour grid not installed: plain grid')
         elif t == 'nobg': fast = True; grid = ''
+        elif t == 'ppisp':                       # PPISP camera model instead of the colour grid (final/ppisp_patch.py, 11 Dec)
+            fast = True
+            if PPISP_OK: grid = ''; env['NM_PPISP'] = '1'
+            else:
+                notes.append('PPISP not installed: colour grid')
+                if fused: grid = '--use-fused-bilagrid'
         elif t == 'cache': fast = True; env['NM_CACHE'] = '1'
         elif t.startswith('thin') and t[4:].isdigit(): fast = True; env['NM_TRAIN_EVERY'] = str(int(t[4:]))
         elif t.startswith('res') and '_' in t:
@@ -128,6 +135,7 @@ def recipe(kind, steps, fused=True, dense=None):
     return dict(env=' '.join(f'{k}={v}' for k, v in env.items()), flags=' '.join(flags), grid=grid, scaler=(int(steps) + 0.5) / NOMINAL, notes=notes)
 
 
+PPISP_OK = False                                   # run.py sets it once ppisp is installed and its hooks are in the trainer
 CACHE_MAX = 350
 
 
