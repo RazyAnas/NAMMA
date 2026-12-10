@@ -9,13 +9,13 @@ line under "Proof".
 **Must**
 | # | Item | Status |
 |---|---|---|
-| 1 | Hall-scale Day 1: `venue` preset from a timed rehearsal, preview twin within 30 min, second capture as insurance | not started (needs rehearsal 1 video from the team) |
+| 1 | Hall-scale Day 1: `venue` preset from a timed rehearsal, preview twin within 30 min, second capture as insurance | not started. Owner, 10 Dec: no rehearsal video for now; use the Kaggle account already set up |
 | 2 | Routes that respect tiers; step-free; nearest exit | **code done and tested on synthetic halls; no real stepped scan yet** |
 | 3a | Collision you can trust (seen means solid) + walk test | **built, trial published and measured; owner's check pending; one part open (see 10 Dec, second entry)** |
-| 3 | First picture on a phone in under 3 s (streamed format, coarse level first) | not started |
+| 3 | First picture on a phone in under 3 s (streamed format, coarse level first) | **built and trial published: 26.0 s -> 7.1 to 7.7 s on a phone-size window on 4G. The 3 s mark is NOT met** |
 | 4 | AR the judge walks: two-tap lock, redone guidance screen | in progress in its own session (branch from `round3/finale`) |
-| 5 | Accuracy sheet against a tape measure; measure tool; one-tape scale | not started |
-| 6 | Build log on the tour; licence and credits file | not started |
+| 5 | Accuracy sheet against a tape measure; measure tool; one-tape scale | **built, tested on a local copy; no real taped length yet (needs someone in the room with a tape)** |
+| 6 | Build log on the tour; licence and credits file | **built; `CREDITS.md` written. One licence problem found (Qwen2.5-VL-3B is research-only)** |
 | 7 | Pitch rehearsed five times; backup video on Day 1 | team |
 
 **Should, only when the Musts are green:** 8 camera positioning as an upgrade to the two taps · 9 event mode with pay/book
@@ -116,3 +116,64 @@ Files: `colab/real_scenes/final/collide.py` (new), `make_tour.py` (`collision()`
 **Open, next step for 3a:** when the walker is pushed and does not move, show for a moment what is stopping it (the viewer
 can draw its collision surface), so nothing that blocks is ever invisible; and decide whether ledges up to about 0.4 m
 should be climbable. Then the owner walks the trial tour and says whether the boundaries they felt are gone.
+
+### 10 Dec: item 3a, the low ledge now says so
+- Walk mode: when the walker is pushed for 0.7 s without moving 6 cm and only something below 0.6 m is touching it, the page
+  says "A low ledge is in the way here. Walk around it." and tips the view down 25 degrees so the ledge is on screen.
+- **Proof** (local copy of the trial, real viewer, `scripts/site_look/local_tour.py` + `cdp.mjs`): pushing east from
+  (1.0, 0.0) stops at x = 1.98 with low contact only -> message shown, view tipped; pushing into a full wall -> no message;
+  open floor -> nothing.
+- **Not done:** ledges are not climbable; scanned floor patches that poke through the walking surface are still there; the
+  owner has not walked the trial.
+
+### 10 Dec: item 3, first picture sooner
+How it was measured: `cdp.mjs --mobile --net 4g` (the laptop's Chrome at a phone's window size, with Chrome's 4G throttle).
+It is not a real phone: a mid-range Android will be slower at starting the 3D view.
+
+| Tour | First 3D picture, phone size on 4G | Same, no throttle | Whole model in |
+|---|---|---|---|
+| Live tour (thinned single file, 27 Nov page) | 25.6 to 26.0 s | 4.3 s | at the first picture |
+| Streamed trial (this branch) | **7.1 to 7.7 s** | 3.4 to 3.6 s | more than 60 s on 4G, 38 s unthrottled ("Sharpening" shown meanwhile) |
+
+- **What changed:** a streamed tour now shows its coarse level at once and sharpens (before, everything was held back
+  until the last piece: 61.9 s on 4G); a filmed frame, blurred, sits behind the spinner from the first moment; the viewer
+  script is made smaller at build time (3.88 -> 2.35 MB; the Space sends it uncompressed); the collision file is 80k faces
+  (2.7 -> 1.5 MB); the floor-plan picture and spot photos are fetched after the room.
+- **Trial:** `https://anasrazy-namma-tour-2.static.hf.space/20261127-1605-0a5a5a237a03c940d10c/index.html` (GitHub run
+  48543685830). Live check passed: six spots match 0.926 to 0.967, zoom 1.0, direction 0.0 deg; walk test 0 blocked, 0 tight.
+- **Not met:** under 3 s. What is left is the 2.35 MB script (about 2 s of a 4G line) and the viewer's start-up.
+- **Not proven:** a real phone; whether the picture 8 s in is good enough to start walking (it is soft: see the log's
+  screenshot test); the sharp picture against the single file side by side.
+- **Found on the way:** the Space `anasrazy/namma-tour` is full (1 GB); new tours go to `namma-tour-2`, as before.
+
+### 10 Dec: ready for any venue (owner: "we should be ready for any case that can be our moat")
+- **Places can carry a link** (`poi_core.safeLink`): to another area's tour (stairs to Floor 2, the door to the next hall:
+  a relative address), or to act there (pay by UPI, book, call). The button shows in the route bar and on arrival.
+  `?at=<place>` on a tour puts the visitor beside that place in walk mode. So a venue of several floors or halls is
+  several tours joined at their stairs and doors; a one-floor venue needs none of it.
+- **Proof:** tests (good and bad addresses; a script address gets no button); local copy in the real viewer at phone and
+  laptop size: button in the route bar, arrival bar, `?at=` arrival.
+- **Not proven:** two real tours joined; nothing published with a link yet.
+- **Pitch outside the venue / unknown time limit:** nothing new built here. The AR demo mode is with the AR session.
+
+### 10 Dec: item 5, measure tool and taped scale
+- **Measure:** the ruler button; two taps on a wall, the floor or an object; the distance is drawn. Taps land on the
+  collision mesh, so a length is as good as that mesh (a few centimetres).
+- **Scale from one tape** (admin, `?admin=1`): "Set scale" on a measurement, type the taped length; every length the page
+  shows is multiplied by taped / measured. "Add check" for further taped lengths: the accuracy sheet (each error, mean,
+  worst), shown in the admin panel and under "This twin" in the help card. Saved in `pois.json` with the places.
+- **Proof:** tests; local copy in the real viewer: line and label drawn, a made-up 2.00 m set the scale, a check showed its
+  error, a number more than 2x out was refused, route distances followed the scale.
+- **Not proven:** no real taped length has been entered, so the tour's true accuracy is still unknown. The model itself is
+  not rescaled (walk height and speed keep the assumed scale); a tap on a window lands on whatever is behind the glass.
+
+### 10 Dec: item 6, build log and credits
+- **"This twin"** in the help card, from `build.json` (written at publish from the run's `budget.json` and scores):
+  filmed seconds and frames, minutes from video to model, size, score, cost, every stage's minutes, and the taped accuracy.
+- **Proof:** test; local copy with sample numbers at phone size. **Not proven:** no published tour carries a real
+  `build.json` yet (the next publish writes it).
+- **`CREDITS.md`:** every tool and model in the pipeline with its licence, checked against GitHub and Hugging Face.
+- **Licence problem found:** `Qwen/Qwen2.5-VL-3B-Instruct` (names objects, checks AI-found places) is under the Qwen
+  Research licence, not a commercial-use one; the code comment said Apache-2.0. Not replaced. The 7B model is Apache-2.0
+  but does not fit one T4 at full precision. `plyfile` is GPL-3.0, used at build time only.
+

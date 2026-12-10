@@ -266,6 +266,14 @@ if __name__ == '__main__':
     if get != src:                                                                        # the copy, whole, so it can be updated again later
         api.upload_folder(folder_path=tour, path_in_repo=f'{run}/{src}', repo_id=repo, repo_type='dataset')   # with plan.json: the collision editor reads it
         print(f'copy of {get} kept as {src}', flush=True)
+    try:                                                                                  # "This twin" in the page: stage minutes, size, score (10 Dec)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'final')); import make_tour as _mt
+        from huggingface_hub import hf_hub_download
+        def _j(path):
+            try: return json.load(open(hf_hub_download(repo, f'{run}/{path}', repo_type='dataset', token=tok, local_dir='buildlog')))
+            except Exception: return None
+        print('build log:', {k: v for k, v in _mt.write_build_log(tour, _j('budget.json'), _j('full/metrics.json')).items() if k != 'stages'}, flush=True)
+    except Exception as e: print('build log skipped:', type(e).__name__, str(e)[:120], flush=True)
     publish(api, user, repo, run, tour, url_path=f"{run}/{os.environ.get('TOUR_URL_NAME', 'tour_url.txt')}")   # a new name keeps the old link
     if os.environ.get('INBOX_JOB'):                                                       # finish an app job whose publish failed
         import inbox; inbox.set_status(os.environ['INBOX_JOB'], 'done', run=run, link=open('tour_url.txt').read().strip())

@@ -68,7 +68,8 @@ OVERLAY = """<style>
   #nm-help .sec{padding-top:12px;border-top:1px solid rgba(255,255,255,.06)}
   #nm-help .row{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:28px;font-size:12px}
   #nm-help .keys{display:flex;gap:3px;align-items:center;color:var(--nm-dark);font-size:11px}
-  #nm-help .go{align-self:stretch}
+  #nm-help .go{align-self:stretch} #nm-twin{display:contents} #nm-twin .keys{text-align:right;white-space:normal;justify-content:flex-end} #nm-twin .row span:first-child{flex:none;max-width:46%}
+  #nm-twin details{font-size:12px;color:var(--nm-dark)} #nm-twin summary{cursor:pointer;padding:2px 0 6px} #nm-twin details .row{min-height:22px}
   #nm-find{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 156px);transform:translateX(-50%);width:min(80vw,340px);z-index:11;font:13px Arial,sans-serif;color:var(--nm-text);display:none}
   #nm-q{width:100%;padding:9px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:var(--nm-panel);backdrop-filter:blur(20px);color:#fff;font:inherit;outline:none}
   #nm-hits{display:flex;flex-direction:column-reverse;gap:4px;margin-bottom:6px;max-height:50vh;overflow-y:auto}
@@ -182,7 +183,7 @@ OVERLAY = """<style>
   <div class="tog"><button class="nm-pill on" data-m="2d">2D</button><button class="nm-pill" data-m="3d">3D</button></div>
   <div class="v2d" id="nm-fp2d"></div><canvas id="nm-fp3d" style="display:none"></canvas><div class="cap" id="nm-fpcap">Click a point to go there</div></div></div>
 <div id="nm-help"><div class="card nm-panel"><button class="nm-btn x" id="nm-hx" title="Close"><svg width="24" height="24"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button>
-  <div class="title">How to explore</div><div class="sub" id="nm-hsub"></div><div id="nm-rows"></div><button class="nm-pill go on" id="nm-hgo">Start exploring</button></div></div>
+  <div class="title">How to explore</div><div class="sub" id="nm-hsub"></div><div id="nm-rows"></div><div id="nm-twin"></div><button class="nm-pill go on" id="nm-hgo">Start exploring</button></div></div>
 </div>
 <script type="module">
   const o = await (await fetch('./overlay.json')).json(); const f = o.floor;
@@ -409,7 +410,20 @@ OVERLAY = """<style>
       + sec('Go to a place', [['Rooms and spots', 'tap the floor plan'], ['Walk mode', 'person button (bottom right)']])
     : sec('Walk', [['Move', K('W', 'A', 'S', 'D')], ['Look around', 'mouse'], ['Jump', K('Space')], ['Eye height', K('Q') + ' / ' + K('E') + ' or gear'], ['Run / slow', K('Shift') + ' / ' + K('Ctrl')], ['Walk to a point', 'click']])
       + sec('Go to a place', [['Rooms and spots', 'photo bar or floor plan'], ['Walk mode', 'person button (bottom right)'], ['All shortcuts', K('Shift', 'H')]]);
-  const help = document.getElementById('nm-help'), openHelp = () => { help.style.display = 'flex'; },
+  // "This twin" (10 Dec): how it was made, read from build.json (make_tour.build_facts) and the taped accuracy (pois.json): the
+  // minutes from video to tour, the size, the score, the cost. Only lines that were measured are shown.
+  const twin = async () => { let b = null; try { const r = await fetch('./build.json?v=' + Date.now(), { cache: 'no-store' }); if (r.ok) b = await r.json(); } catch (e) {}
+    const A = window.nammaPoi && window.nammaPoi.accuracy ? window.nammaPoi.accuracy() : null, rows = [], hm = (m) => (m >= 60 ? Math.floor(m / 60) + ' h ' + Math.round(m % 60) + ' min' : Math.round(m) + ' min');
+    if (b) { if (b.filmed_seconds) rows.push(['Filmed', (b.filmed_seconds >= 90 ? Math.round(b.filmed_seconds / 60) + ' min' : Math.round(b.filmed_seconds) + ' s') + ' on a phone' + (b.frames ? ', ' + b.frames + ' frames used' : '')]);
+      if (b.build_minutes) rows.push(['Video to 3D model', hm(b.build_minutes)]);
+      if (b.room_m) rows.push(['Size', b.room_m[0] + ' × ' + b.room_m[1] + ' m' + (b.walkable_m2 ? ', ' + b.walkable_m2 + ' m² walkable' : '')]);
+      if (b.psnr_db) rows.push(['Picture match to unseen frames', b.psnr_db + ' dB' + (b.splats ? ', ' + (b.splats / 1e6).toFixed(2) + ' M splats' : '')]);
+      rows.push(['Cost', '₹' + (b.cost_inr || 0) + ' (free GPUs, free hosting)']); }
+    if (A && A.scaled) rows.push(['Scale', 'taped: ' + (A.from.name || 'one length') + ' ' + A.from.taped + ' m']);
+    if (A && A.n) rows.push(['Checked against a tape', A.n + ' length' + (A.n > 1 ? 's' : '') + ': mean ' + A.mean_abs_pct + ' %, worst ' + A.worst_cm + ' cm']);
+    if (!rows.length) return; const el = document.getElementById('nm-twin'); window.nammaTwin = { build: b, accuracy: A };
+    el.innerHTML = sec('This twin', rows) + (b && b.stages && b.stages.length ? '<details><summary>Every stage</summary>' + b.stages.map((s) => `<div class="row"><span>${String(s.name).replace(/[<>&]/g, '')}</span><span class="keys">${(+s.minutes).toFixed(1)} min</span></div>`).join('') + '</details>' : ''); };
+  const help = document.getElementById('nm-help'), openHelp = () => { help.style.display = 'flex'; twin(); },
     closeHelp = () => { help.style.display = 'none'; };
   document.getElementById('nm-hx').onclick = closeHelp; document.getElementById('nm-hgo').onclick = closeHelp; help.onclick = (e) => { if (e.target === help) closeHelp(); };
   document.getElementById('nm-helpbtn').onclick = (e) => { e.stopPropagation(); openHelp(); };
@@ -1144,7 +1158,8 @@ def head(html, fmt, bud=4, levels=False, poster=None):
              'body:has(#nm-fp[style*="flex"]) #nm-load,body:has(#nm-help[style*="flex"]) #nm-load{visibility:hidden}'
              # a picture of the room behind the spinner from the first moment (a filmed frame, blurred and dimmed), not a black screen
              '#nm-load .p{position:absolute;inset:-48px;z-index:-1;background:#111 center/cover no-repeat;filter:blur(18px) brightness(.5)}'
-             '#nm-sharp{position:fixed;left:50%;top:calc(max(16px,env(safe-area-inset-top)) + 4px);transform:translateX(-50%);z-index:24;display:none;'
+             '#nm-sharp{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 76px);transform:translateX(-50%);z-index:24;display:none;'   # above the viewer's bar: clear of the floor plan and search on a phone
+             
              'align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:15px;background:rgba(0,0,0,.55);color:#e0dcdd;'
              'font:12px Arial,sans-serif;pointer-events:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}'
              '#nm-sharp i{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.2);border-top-color:#e8a96b;animation:nmspin .9s linear infinite}'
@@ -1188,6 +1203,50 @@ def head(html, fmt, bud=4, levels=False, poster=None):
     return html.replace('<head>', '<head>\n    <script>(function(){var q=new URLSearchParams(location.search);' + pre +
                         'history.replaceState(null,"",location.pathname+"?"+q.toString()+location.hash);})();</script>' +
                         cover, 1)
+
+
+STAGE_WORDS = {'frames': 'Frames picked from the video', 'cameras': 'Camera positions solved', 'dense start': 'Dense starting points',
+               'speed checks': 'Speed checks', 'plan': 'Training plan chosen', 'mesh': 'Solid mesh for walking', 'objects': 'Objects and search index'}
+
+
+def build_facts(info, budget=None, metrics=None, now=None):
+    """What the tour says about how it was made (build.json, shown under "This twin" in the page): each stage's minutes from the
+    run's budget.json, the size of the place, the quality score, the cost. Only what was measured: a missing source leaves its
+    lines out. 10 Dec, Round 3: the judges read turnaround off the tour itself."""
+    import datetime
+    info, budget, metrics = info or {}, budget or {}, metrics or {}; out = {}
+    stages = []
+    for s in budget.get('stages') or []:
+        if not isinstance(s, dict) or not isinstance(s.get('minutes'), (int, float)): continue
+        n = str(s.get('stage', '')); w = STAGE_WORDS.get(n) or ('Training the 3D model' + (f" ({n[6:]})" if n[6:] not in ('', 'full') else '') if n.startswith('train ') else n.capitalize())
+        stages.append(dict(name=w, minutes=round(float(s['minutes']), 1)))
+    if stages: out['stages'] = stages
+    if isinstance(budget.get('minutes'), (int, float)): out['build_minutes'] = int(budget['minutes'])       # the whole Kaggle session
+    elif stages: out['build_minutes'] = int(round(sum(s['minutes'] for s in stages)))
+    for k_out, k_in, src in (('frames', 'frames', info), ('filmed_seconds', 'walk_seconds', info), ('spots', 'spots', info), ('objects', 'objects', info), ('scene_mb', 'scene_mb', info)):
+        if isinstance(src.get(k_in), (int, float)): out[k_out] = src[k_in]
+    nav = info.get('nav') if isinstance(info.get('nav'), dict) else {}
+    if isinstance(nav.get('walkable_m2'), (int, float)): out['walkable_m2'] = nav['walkable_m2']
+    rb = info.get('room_box')
+    if rb and len(rb) == 2: out['room_m'] = [round(float(rb[1][i] - rb[0][i]), 1) for i in (0, 2, 1)]            # length, width, height
+    p = metrics.get('heldout_psnr_exposure_fair') or metrics.get('heldout_psnr')
+    if isinstance(p, (int, float)): out['psnr_db'] = round(float(p), 2)
+    if isinstance(metrics.get('heldout_ssim_exposure_fair') or metrics.get('heldout_ssim'), (int, float)): out['ssim'] = round(float(metrics.get('heldout_ssim_exposure_fair') or metrics['heldout_ssim']), 3)
+    if isinstance(metrics.get('splats'), (int, float)): out['splats'] = int(metrics['splats'])
+    out.update(cost_inr=0, where='Free cloud GPUs (Kaggle, 2 x T4), started from GitHub Actions; hosted free on Hugging Face',
+               published=(now or datetime.datetime.now(datetime.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ'))
+    return out
+
+
+def write_build_log(tour, budget=None, metrics=None):
+    """build.json in the tour folder (build_facts). A build.json already there keeps its measured lines when this call has no
+    source for them (a page-only update must not wipe the stage minutes)."""
+    try: info = json.load(open(f'{tour}/tour.json'))
+    except (OSError, ValueError): info = {}
+    try: old = json.load(open(f'{tour}/build.json'))
+    except (OSError, ValueError): old = {}
+    new = build_facts(info, budget, metrics); out = dict({k: v for k, v in old.items() if k not in new}, **new)
+    json.dump(out, open(f'{tour}/build.json', 'w'), indent=1); return out
 
 
 def minify_js(path):

@@ -170,4 +170,4 @@ API at `http://127.0.0.1:8000/docs`, viewer at `http://127.0.0.1:8000/viewer/`. 
 
 ## License and use
 
-This repository has no license file yet. Do not assume redistribution rights for bundled sample media, third-party models or generated outputs, and check the applicable licences before publishing results.
+Third-party tools and models, with their licences, are listed in [CREDITS.md](CREDITS.md). This repository has no license file of its own yet. Do not assume redistribution rights for bundled sample media, third-party models or generated outputs, and check the applicable licences before publishing results.

@@ -238,6 +238,11 @@ if tok:
         api.upload_folder(folder_path=OUT, path_in_repo=RUN, repo_id=repo, repo_type='dataset', ignore_patterns=[x for x in skip() if x != 'tour/*'])
         say(f'results: https://huggingface.co/datasets/{repo}/tree/main/{RUN}')
         if os.path.exists(f'{OUT}/tour/tour.json'):                          # any built tour (scene.sog or scene.compressed.ply)
+            try:                                                             # "This twin" in the page: stage minutes, size, score (10 Dec)
+                sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'final')); import make_tour as _mt
+                _j = lambda f: json.load(open(f)) if os.path.exists(f) else None
+                say('build log:', {k: v for k, v in _mt.write_build_log(f'{OUT}/tour', _j(f'{OUT}/budget.json'), _j(f'{OUT}/full/metrics.json')).items() if k != 'stages'})
+            except Exception as e: say('build log skipped:', type(e).__name__, str(e)[:120])
             try:
                 tour_publish.publish(api, repo.split('/')[0], repo, RUN, f'{OUT}/tour', say)
                 if os.environ.get('INBOX_JOB'):                                               # the link, privately, for the app
