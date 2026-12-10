@@ -527,9 +527,11 @@ def _places_js():
     d = os.path.dirname(os.path.abspath(__file__)); rd = lambda f: open(os.path.join(d, f), encoding='utf-8').read()
     try: core, ui = rd('poi_core.js'), rd('poi_overlay.js')
     except OSError: return ''
+    try: guide = rd('guide_overlay.js')      # the guided walk (10 Dec): place to place with captions and voice; no key, no network
+    except OSError: guide = ''
     try: agent = rd('agent_overlay.js')      # the assistant (chat + voice); it stays off unless the tour has an agent.json
     except OSError: agent = ''
-    return '  {\n' + re.sub(r'(?m)^export\s+', '', core) + '\n' + ui + '\n' + agent + '\n  }'
+    return '  {\n' + re.sub(r'(?m)^export\s+', '', core) + '\n' + ui + '\n' + guide + '\n' + agent + '\n  }'
 
 OVERLAY = OVERLAY.replace('/*NM_POI*/', _places_js())
 

@@ -182,3 +182,14 @@ def test_a_published_tour_gets_the_assistant_switch(tmp_path):
     u = tmp_path / 'u'; u.mkdir(); cfg.write_text(json.dumps({'url': 'javascript:alert(1)'}))
     assert tour_publish.switch_on(str(u), str(cfg)) is None and not (u / 'agent.json').exists()
     assert json.load(open(os.path.join(os.path.dirname(tour_publish.__file__), 'AGENT.json')))['url'].startswith('https://')
+
+
+def test_the_page_has_the_guided_walk_and_the_assistants_tools():
+    """11 Dec: the guided walk (guide_overlay.js) is part of every page, before the assistant, and the assistant can walk, turn
+    the view, give distances, open the ruler and start the tour."""
+    import make_tour
+    page = make_tour.OVERLAY
+    assert 'window.nammaGuide' in page and 'nm-hgo2' in page
+    assert page.index('window.nammaGuide = ') < page.index("const AG = await getJson('./agent.json')")
+    for tool in ('go_to_place', 'look_at', 'turn_view', 'distance', 'open_ruler', 'start_tour', 'show_spot', 'open_help', 'mark_point'):
+        assert "name: '%s'" % tool in page
