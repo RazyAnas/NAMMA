@@ -165,3 +165,20 @@ def test_a_scale_kept_in_the_repo_reaches_a_tour_without_one():
     live2 = dict(live, scale=dict(k=1.2, taped=2.0, raw=1.6667))                          # a scale set in the page wins
     assert tp.merge_pois(live2, built)['scale']['k'] == 1.2
     assert tp.merge_pois(None, built)['scale']['k'] == 1.1
+
+
+def test_a_published_tour_gets_the_assistant_switch(tmp_path):
+    """10 Dec: tours from tour_publish had no agent.json, so the assistant and voice were off on every new copy."""
+    import json, os, sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'colab', 'real_scenes', 'v3'))
+    import tour_publish
+    cfg = tmp_path / 'AGENT.json'; cfg.write_text(json.dumps({'url': 'https://relay.example.workers.dev/'}))
+    t = tmp_path / 'tour'; t.mkdir()
+    assert tour_publish.switch_on(str(t), str(cfg)) == 'on'
+    assert json.load(open(t / 'agent.json')) == {'url': 'https://relay.example.workers.dev'}
+    assert json.load(open(t / 'pois_ai.json'))['pois'] == []
+    (t / 'agent.json').write_text(json.dumps({'url': 'https://own.example'}))
+    assert tour_publish.switch_on(str(t), str(cfg)) == 'kept' and json.load(open(t / 'agent.json'))['url'] == 'https://own.example'
+    u = tmp_path / 'u'; u.mkdir(); cfg.write_text(json.dumps({'url': 'javascript:alert(1)'}))
+    assert tour_publish.switch_on(str(u), str(cfg)) is None and not (u / 'agent.json').exists()
+    assert json.load(open(os.path.join(os.path.dirname(tour_publish.__file__), 'AGENT.json')))['url'].startswith('https://')

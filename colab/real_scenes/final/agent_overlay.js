@@ -60,7 +60,7 @@ if (AG && AG.url) {
     l.href = 'https://fonts.googleapis.com/css2?' + ['Noto+Sans:wght@400;700', 'Noto+Sans+Devanagari', 'Noto+Sans+Kannada', 'Noto+Sans+Tamil', 'Noto+Sans+Telugu',
       'Noto+Sans+Malayalam', 'Noto+Sans+Bengali', 'Noto+Sans+Gujarati', 'Noto+Sans+Gurmukhi'].map((f) => 'family=' + f).join('&') + '&display=swap'; document.head.appendChild(l); };
   btn.addEventListener('pointerenter', loadFonts, { once: true });
-  const open = (on) => { box.style.display = on ? 'flex' : 'none'; if (on) { loadFonts(); if (!log.children.length) say('bot', 'Hi! Ask me about anything in this place — what something is, where to find it, or take me somewhere. You can type, or tap the mic and talk in your language.'); setTimeout(() => inp.focus(), 50); } };
+  const open = (on) => { box.style.display = on ? 'flex' : 'none'; document.body.classList.toggle('nm-asking', !!on); if (on) { loadFonts(); if (!log.children.length) say('bot', 'Hi! Ask me about anything in this place — what something is, where to find it, or take me somewhere. You can type, or tap the mic and talk in your language.'); setTimeout(() => inp.focus(), 50); } };
   btn.onclick = () => open(box.style.display !== 'flex'); box.querySelector('[data-k=x]').onclick = () => open(false);
   function say(who, text) { const d = document.createElement('div'); d.className = 'm ' + who; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
 

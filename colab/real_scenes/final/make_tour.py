@@ -170,6 +170,13 @@ OVERLAY = """<style>
   @media (max-width:640px),(pointer:coarse){
     #nm-find{left:16px;right:16px;width:auto;transform:none;top:max(12px,env(safe-area-inset-top))}   /* phone: the whole top row, 44 px high, nothing clipped */
     #nm-plan{top:calc(max(12px,env(safe-area-inset-top)) + 56px)} #nm-ar{top:calc(max(12px,env(safe-area-inset-top)) + 56px)}
+    /* the assistant on a phone (10 Dec): its button sat on the AR button, its open panel left the plan peeking out above it and
+       the loading pill lay across the answer. Button under the AR button; while the panel is open it has the space below the
+       search box to itself and the pill waits at the bottom. (agent_overlay.js adds its styles later: `body` makes these win.) */
+    body #nm-askbtn{top:calc(max(12px,env(safe-area-inset-top)) + 104px);height:44px}
+    body #nm-agent{top:calc(max(12px,env(safe-area-inset-top)) + 56px);left:16px;right:16px;width:auto;max-height:min(58vh,520px)}
+    body.nm-asking #nm-plan,body.nm-asking #nm-ar,body.nm-asking #nm-askbtn{display:none!important}
+    body.nm-asking #nm-sharp{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%)}
     #nm-plan .nm-btn{min-width:44px;min-height:44px} .sse-ui button{min-width:40px;min-height:40px}}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">

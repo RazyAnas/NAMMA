@@ -151,6 +151,20 @@ def keep_pois(api, sp, folder, tour_dir, say=print, fetch=_live_pois, repo_file=
     return len(m['pois'])
 
 
+def switch_on(tour_dir, cfg=None):
+    """The assistant (chat + voice, final/agent_overlay.js) is in every page but stays off without agent.json beside it. Until
+    10 Dec only deploy-tour.yml wrote that file, so every tour this publish made had no assistant and the owner found it
+    "removed". Now: v3/AGENT.json's relay address goes into the folder (a folder that has its own agent.json keeps it), and an
+    empty pois_ai.json where there is none (its 404 showed as an error in the browser console). -> 'on' / 'kept' / None."""
+    ai = os.path.join(tour_dir, 'pois_ai.json'); p = os.path.join(tour_dir, 'agent.json')
+    if not os.path.exists(ai): json.dump({'version': 1, 'pois': []}, open(ai, 'w'))
+    if os.path.exists(p): return 'kept'
+    try: url = str(json.load(open(cfg or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'AGENT.json'))).get('url') or '').rstrip('/')
+    except (OSError, ValueError): url = ''
+    if not re.fullmatch(r'https://[a-z0-9.-]+(?:/[\w./-]*)?', url): return None
+    json.dump({'url': url}, open(p, 'w')); return 'on'
+
+
 def previous(api, user, results_repo, url_path):
     """(space, folder) the run's link points to now, or None: a publish to a new random folder takes its places from there."""
     try:
@@ -184,6 +198,7 @@ def publish(api, user, results_repo, run, tour_dir, say=print, url_path=None):
         ov = os.path.join(tour_dir, 'overlay.json'); o = json.load(open(ov)); o['src'] = dict(run=run, dst=os.environ.get('TOUR_DST', 'tour')); json.dump(o, open(ov, 'w'))
     except (OSError, ValueError): pass             # (a generated world has no overlay.json)
     kept = keep_pois(api_for(rapi, was[0]), was[0], was[1], tour_dir, say, repo_file=repo_pois) if was else keep_pois(api, sp, folder, tour_dir, say, repo_file=repo_pois)
+    say('assistant (Ask NAMMA, voice):', switch_on(tour_dir) or 'off: no relay address in v3/AGENT.json')
     skip = ['plan.json'] + (['pois.json'] if kept is None else [])
     for k in range(1, 10):                         # a full free Space (1 GB) spills over to namma-tour-2, -3, ... (old links stay)
         try:
