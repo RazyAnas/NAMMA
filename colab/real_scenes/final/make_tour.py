@@ -150,6 +150,27 @@ OVERLAY = """<style>
     #nm-act{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none} #nm-act span{flex:1} #nm-act b,#nm-act small{max-width:none}
     #nm-route{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none} #nm-route>span:nth-child(2){flex:1} #nm-route b{max-width:none}
     #nm-admin{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 170px);max-height:44vh}}
+  /* ---- 10 Dec, UX pass after an independent audit of the trial (laptop 2000x1200, phone 390x844; docs/ROUND3_LOG.md).
+     Measured there: 27 controls visible at rest on a laptop, 19 of them under 44 px; four ways to switch spots; three help
+     buttons, two with the same icon; the search box floating in the scene 10 px above the photo strip; operator tools in
+     every visitor's floor plan. Rules applied: one place per kind of control, the centre of the scene stays empty,
+     targets of 44 px on touch screens, nothing shown that the visitor cannot use, the page says what it is doing. */
+  .sse-annotationNav,.sse-annotationPrev,.sse-annotationNext,.sse-controlsButton{display:none!important}  /* spots: the photo strip and the plan; help: one button, the viewer's "i" */
+  #nm-helpbtn{display:none}
+  #nm-find{top:max(16px,env(safe-area-inset-top));bottom:auto;width:min(420px,36vw);transition:opacity .4s}   /* search: top centre, where the eye starts; results drop down */
+  #nm-q{height:44px;padding:0 14px;border-radius:12px;font-size:15px;border-color:rgba(255,255,255,.22);background:rgba(17,17,17,.78)}
+  #nm-q::placeholder{color:#d2d2d2;opacity:1} #nm-q:focus{border-color:var(--nm-acc)}
+  #nm-hits{position:absolute;top:100%;left:0;right:0;margin:6px 0 0;flex-direction:column;max-height:50vh}
+  #nm-route{top:calc(max(16px,env(safe-area-inset-top)) + 60px);z-index:31}                 /* under the search box; above the open floor plan (phone: "Take me there" was behind it) */
+  #nm-strip,#nm-ms{transition:opacity .4s}
+  body.nm-idle #nm-strip,body.nm-idle #nm-ms,body.nm-idle #nm-find{opacity:0;pointer-events:none}   /* ours leave with the viewer's own bar after a few idle seconds */
+  #nm-help .go{min-height:48px;font-size:15px;font-weight:600;background:var(--nm-acc);color:#111;border-color:transparent}
+  #nm-twind{border-top:1px solid rgba(255,255,255,.1);padding-top:10px} #nm-twind summary{cursor:pointer;color:var(--nm-text);font-size:13px;min-height:28px}
+  #nm-twind:not(:has(#nm-twin>*)){display:none}
+  @media (max-width:640px),(pointer:coarse){
+    #nm-find{left:16px;right:16px;width:auto;transform:none;top:max(12px,env(safe-area-inset-top))}   /* phone: the whole top row, 44 px high, nothing clipped */
+    #nm-plan{top:calc(max(12px,env(safe-area-inset-top)) + 56px)} #nm-ar{top:calc(max(12px,env(safe-area-inset-top)) + 56px)}
+    #nm-plan .nm-btn{min-width:44px;min-height:44px} .sse-ui button{min-width:40px;min-height:40px}}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="nmPlanIcon" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1 2v14h6v-5h2v5h6v-6h-4v-2h4V5h-8v4h-2V5H5z"/></symbol>
@@ -165,7 +186,7 @@ OVERLAY = """<style>
 <div id="nm-route" class="nm-panel"><span class="arr" id="nm-rarr"><svg viewBox="0 0 24 24"><path d="M12 3l7 9h-4.5v9h-5v-9H5z"/></svg></span><span><b id="nm-rname"></b><small id="nm-rdist"></small></span>
   <button class="nm-pill" id="nm-rsf" style="display:none" title="Routes without steps or steep ramps" aria-pressed="false">Avoid steps</button><button class="nm-pill" id="nm-rgo" style="display:none">Take me there</button><button class="nm-pill on" id="nm-rlink" style="display:none"></button><button class="nm-pill" id="nm-rview" style="display:none">View</button><button class="nm-btn" id="nm-rx" title="Stop the route"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
 <div id="nm-toast" class="nm-panel" role="status"></div>
-<div id="nm-find"><div id="nm-hits"></div><input id="nm-q" type="search" placeholder="Search the room: sofa, lamp, bag ..." autocomplete="off"></div>
+<div id="nm-find"><div id="nm-hits"></div><input id="nm-q" type="search" placeholder="Search the room: sofa, lamp, bag ..." autocomplete="off" aria-label="Search this place"></div>
 <div id="nm-card" class="nm-panel"></div>
 <button class="nm-btn nm-panel" id="nm-ms" title="Measure a distance" aria-label="Measure a distance" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 16.5L16.5 3 21 7.5 7.5 21zM7 12.5l1.8 1.8M10 9.5l2.6 2.6M13 6.5l1.8 1.8"/></svg></button>
 <svg id="nm-msv"><line/><circle r="6"/><circle r="6"/></svg>
@@ -181,9 +202,9 @@ OVERLAY = """<style>
 <button class="nm-btn nm-panel" id="nm-jump" title="Jump" aria-label="Jump"><svg viewBox="0 0 24 24"><g class="s"><use href="#nmJumpIcon"/></g><g class="f"><use href="#nmJumpIcon"/></g></svg></button>
 <div id="nm-fp"><div class="box nm-panel"><button class="nm-btn x" id="nm-fpx" title="Close"><svg width="24" height="24"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button>
   <div class="tog"><button class="nm-pill on" data-m="2d">2D</button><button class="nm-pill" data-m="3d">3D</button></div>
-  <div class="v2d" id="nm-fp2d"></div><canvas id="nm-fp3d" style="display:none"></canvas><div class="cap" id="nm-fpcap">Click a point to go there</div></div></div>
+  <div class="v2d" id="nm-fp2d"></div><canvas id="nm-fp3d" style="display:none"></canvas><div class="cap" id="nm-fpcap">Choose a point to go there</div></div></div>
 <div id="nm-help"><div class="card nm-panel"><button class="nm-btn x" id="nm-hx" title="Close"><svg width="24" height="24"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button>
-  <div class="title">How to explore</div><div class="sub" id="nm-hsub"></div><div id="nm-rows"></div><div id="nm-twin"></div><button class="nm-pill go on" id="nm-hgo">Start exploring</button></div></div>
+  <div class="title">How to explore</div><div class="sub" id="nm-hsub"></div><div id="nm-rows"></div><details id="nm-twind"><summary>About this 3D model</summary><div id="nm-twin"></div></details><button class="nm-pill go on" id="nm-hgo">Start exploring</button></div></div>
 </div>
 <script type="module">
   const o = await (await fetch('./overlay.json')).json(); const f = o.floor;
@@ -259,7 +280,7 @@ OVERLAY = """<style>
   fp.onclick = (e) => { if (e.target === fp) closeFp(); };
   const setMode = (m) => { mode = m; fp.querySelectorAll('.tog button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     v2.style.display = m === '2d' ? 'block' : 'none'; cv.style.display = m === '3d' ? 'block' : 'none';
-    cap.textContent = m === '2d' ? 'Click a point to go there' : 'Drag to rotate · click a point to go there'; if (m === '3d') draw3d(); };
+    cap.textContent = m === '2d' ? (matchMedia('(pointer:coarse)').matches ? 'Tap' : 'Click') + ' a point to go there' : 'Drag to rotate · ' + (matchMedia('(pointer:coarse)').matches ? 'Tap' : 'Click').toLowerCase() + ' a point to go there'; if (m === '3d') draw3d(); };
   fp.querySelectorAll('.tog button').forEach(b => b.onclick = () => setMode(b.dataset.m));
   const cx = (box[0] + box[3]) / 2, cz = (box[2] + box[5]) / 2, span = Math.max(box[3] - box[0], box[5] - box[2]), WH = Math.min(H * 0.82, 2.4), T = 0.12;
   let dots3d = [];
@@ -427,10 +448,19 @@ OVERLAY = """<style>
     closeHelp = () => { help.style.display = 'none'; };
   document.getElementById('nm-hx').onclick = closeHelp; document.getElementById('nm-hgo').onclick = closeHelp; help.onclick = (e) => { if (e.target === help) closeHelp(); };
   document.getElementById('nm-helpbtn').onclick = (e) => { e.stopPropagation(); openHelp(); };
+  // one help button: the viewer's own "i" opens this card (its About panel said nothing about this place)
+  document.addEventListener('click', (e) => { const b = e.target && e.target.closest && e.target.closest('.sse-info'); if (!b) return;
+    e.stopImmediatePropagation(); e.preventDefault(); openHelp(); }, true);
+  // our controls leave with the viewer's bar when nothing is touched for a few seconds, and come back with it; never while
+  // someone is typing, following a route or measuring
+  setInterval(() => { const v = window.viewer, st = v && v.state, P = window.nammaPoi, r = document.getElementById('nm-route');
+    const busy = document.activeElement === document.getElementById('nm-q') || (r && r.style.display && r.style.display !== 'none') || !!(P && P.measure && P.measure.state().on);
+    document.body.classList.toggle('nm-idle', !!(st && st.controlsHidden) && !busy); }, 300);
   // AR guide: the button appears when this tour has its AR page (ar.html: the two-tap lock needs only walls, floor grid and places,
   // 10 Dec; before, only with the shape map ar_shape.bin). A device without AR gets the page's demo walk, labelled as a demo.
   { const ar = document.getElementById('nm-ar');
-    fetch('./ar.html', { method: 'HEAD' }).then(r => { if (r.ok) { ar.style.display = 'flex'; document.body.classList.add('nm-has-ar'); } }).catch(() => {});
+    // only where it can be used: a phone or tablet (a laptop has no AR; the audit found the button there)
+    if (navigator.maxTouchPoints > 0) fetch('./ar.html', { method: 'HEAD' }).then(r => { if (r.ok) { ar.style.display = 'flex'; document.body.classList.add('nm-has-ar'); } }).catch(() => {});
     ar.onclick = async (e) => { e.stopPropagation();
       const ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
       const r = window.nammaPoi && window.nammaPoi.route && window.nammaPoi.route(), to = r && r.goal && r.goal.id ? 'to=' + encodeURIComponent(r.goal.id) : '';
@@ -472,7 +502,7 @@ OVERLAY = """<style>
         for (let k = 0; k < 3; k++) { const inv = 1 / (d[k] || 1e-9); let u = (x.lo[k] - 0.02 - o_[k]) * inv, v = (x.hi[k] + 0.02 - o_[k]) * inv;
           if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); }
         if (t0 <= t1 && t0 < bt) { bt = t0; best = x; } });
-      if (!best) { card.style.display = 'none'; return; }
+      if (!best || (window.nammaPoi && window.nammaPoi.measure && window.nammaPoi.measure.state().on)) { card.style.display = 'none'; return; }   // measuring: a tap is a point, not an object
       card.innerHTML = row(best); card.style.display = 'flex'; card.onclick = () => { go(best.i); card.style.display = 'none'; };
       { const ev = window.viewer && window.viewer.events;                                      // one meaning per tap (27 Nov): a tap on a thing shows what it
         if (ev) [0, 60, 400].forEach((ms) => setTimeout(() => { try { ev.fire('navigateCancel'); } catch (x) {} }, ms)); }   // is; it no longer also walks there

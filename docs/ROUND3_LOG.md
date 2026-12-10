@@ -252,6 +252,25 @@ from scratch, adapt open-source code.
   splat-transform 3.13.1 (smaller colour tables for the coarse levels). A publish can now name them (`PUBLISH.json` "env":
   `TOUR_VIEWER`, `TOUR_ENGINE`, `TOUR_ST`). Not tried yet; our page code patches the viewer, so it needs its own trial copy.
 
+### 10 Dec: UX pass on the tour page, from an independent audit
+An audit by a separate agent that had not seen the code's history (24 screenshots, every control measured, at 2000x1200 and
+390x844) ranked 12 problems. Fixed in this pass, each checked on a local copy at both sizes:
+- **One place per control.** The viewer's own spot switcher and edge arrows are hidden (spots: the photo strip and the plan).
+  One help button: the viewer's "i" opens our card; the two keyboard buttons are gone.
+- **Search at the top** (centre on a laptop, the whole top row on a phone), 44 px high, lighter placeholder, results drop
+  down. Before: 340x35 floating 10 px above the photo strip; on a phone 186 px wide with the placeholder cut off.
+- **Fewer controls at rest:** 27 -> 18 on a laptop, 19 -> 13 on a phone. The strip, search and ruler fade with the viewer's
+  bar after a few idle seconds, never while typing, following a route or measuring.
+- **Nothing a visitor cannot use:** "Walkable area" and "Add obstacle" only with `?admin=1`; the AR button only on phones and
+  tablets; "Find with AI" says it downloads 65 MB before the first use.
+- **Bugs:** a measuring tap no longer opens the object card; on a phone the route bar is no longer behind the open floor
+  plan; the plan says "Tap" on touch screens.
+- **Welcome card:** "Start exploring" is a 48 px accent button; the build numbers sit behind "About this 3D model".
+- **Left for the next pass (owner's call where marked):** the tour still opens in the automatic fly-through with a timeline
+  (owner: keep or start still?); the viewer's 34 px buttons on laptops; our quality row beside the viewer's own in Settings;
+  the photo strip has no "you are here" mark; the 12 numbered hotspots have no labels.
+- **Not checked:** a real phone (notch, on-screen keyboard over the search box, landscape).
+
 ### Things found that the team should know
 - The tour Spaces: `anasrazy/namma-tour` is full (1 GB); `namma-tour-2` holds about 700 MB of its 1 GB, about 270 MB of it
   trial copies from 26 Nov to 10 Dec. A hall tour on Day 1 may spill to a new Space (the code does that by itself, the link

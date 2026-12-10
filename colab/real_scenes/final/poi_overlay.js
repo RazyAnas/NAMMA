@@ -258,7 +258,7 @@ async function aiFind(text) { text = String(text || '').trim(); if (!text || !ai
       confidence: r.found.frames.length >= 3 ? 0.8 : 0.6, note: 'found by AI in ' + r.found.frames.length + ' filmed views' });
     toast('Found: ' + p.name, true); routeTo(p.id); return r;
   } catch (e) { console.warn('AI find', e); toast('AI find could not run here: ' + (e && e.message ? e.message : e)); return null; } finally { aiBusy = false; } }
-if (aiMeta && aiMeta.count) more = (s) => (s.length >= 3 && !parseSpatial(s) ? [{ ai: s, label: 'Find “' + esc(s) + '” with AI', size: 'looks through the filmed frames', words: '' }] : []);
+if (aiMeta && aiMeta.count) more = (s) => (s.length >= 3 && !parseSpatial(s) ? [{ ai: s, label: 'Find “' + esc(s) + '” with AI', size: aiEmbed ? 'looks through the filmed frames' : 'first use downloads a 65 MB model, then looks through the filmed frames', words: '' }] : []);
 // places the find agent marked on Kaggle (pois_ai.json): part of the tour unless the admin removed or re-placed them
 { const a = await getJson('./pois_ai.json'); ((a && a.pois) || []).forEach((p) => { if (p && p.id && Array.isArray(p.pos) && !byIdEarly(p.id) && !removed.includes(p.id))
     { const poi = makePoi({ id: p.id, name: p.name, pos: p.pos, source: 'ai', category: 'other', thumb: p.thumb, confidence: p.confidence === 'high' ? 0.9 : p.confidence === 'medium' ? 0.7 : 0.4,
@@ -382,7 +382,7 @@ function addObstacle(x, z, r = OB_R) { obstacles.push({ x, z, r }); stopGlide();
 function toDrone() { const st = window.viewer && window.viewer.state; if (!st || st.cameraMode === 'fly') return; try { st.cameraMode = 'fly'; } catch (e) { return; }
   toast('Drone mode: watch the route go round the obstacles. Switch to walk mode (person button) to walk again: that removes the obstacles.', true, 6000); }
 function clearObstacles() { obstacles = []; rebuildNav(); if (goal) tick(true); const b = $('nm-fptools'); if (b) b.children[2].style.display = 'none'; }
-if (nav) { const tools = document.createElement('div'); tools.id = 'nm-fptools';
+if (nav && admin) { const tools = document.createElement('div'); tools.id = 'nm-fptools';   // the walkable-area view and test obstacles are the operator's (audit, 10 Dec)
   tools.innerHTML = '<button class="nm-pill" title="The floor routes can use (from the collision mesh, body radius 25 cm); brighter = further from obstacles">Walkable area</button>'
     + '<button class="nm-pill" title="Click the floor plan to put a test obstacle there; routes go round it">Add obstacle</button><button class="nm-pill" style="display:none">Clear obstacles</button>';
   fp.querySelector('.box').appendChild(tools); const [bw, bo, bc] = tools.children;
