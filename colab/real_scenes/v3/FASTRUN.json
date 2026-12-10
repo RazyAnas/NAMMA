@@ -1,5 +1,5 @@
 {
- "n": 3,
+ "n": 4,
  "source": "dl3dv-video:d961728dc5b54ceb70018b4d433041737a51957ebe9f90747097b777c0879f73",
  "kernel": "namma-speed",
  "only_if_idle": true,
@@ -15,5 +15,5 @@
  },
  "scene": "DL3DV-ALL-video 10K/d961728d...: whole house, 17 min (test video, non-commercial data, testing only): the largest scene this project has, standing in for a lecture hall",
  "how": "change n and push to round3/finale (or claude/fast-train): .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
- "note": "run 3 (10 Dec): hall-scale timing for Round 3, candidate preset 'venue'. Wanted: minutes of the camera solve at about 1,000 frames (the fast run's solve took 21.5 min for 308 frames, three times its forecast), of training 2 M splats for 15,000 steps, of the 7,000-step preview on the second T4, of mesh and objects; and whether the whole job stays inside one Kaggle session. Runs 1 and 2 (26, 27 Nov): presets fast and quality on the switch room (final/NOTES.md)."
+ "note": "run 4 (10 Dec): run 3 again. Run 3 waited 112 min in Kaggle's queue, read 1,000 frames from the 17-minute video in 23 min, then stopped at the camera solve: the server holding NetVLAD's weights answered 429. Now a copy of the weights is kept on Kaggle, the download is retried, and MegaLoc or walk-order pairs take over. Wanted, as before: minutes of the camera solve at about 1,000 frames, training 2 M splats for 15,000 steps, the 7,000-step preview on the second T4, mesh and objects. Runs 1 and 2 (26, 27 Nov): presets fast and quality on the switch room (final/NOTES.md)."
 }

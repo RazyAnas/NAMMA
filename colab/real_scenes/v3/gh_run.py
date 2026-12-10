@@ -146,6 +146,23 @@ else:
         datasets, env['SOURCE'] = [ds_], f'kaggle:{ds_.split("/")[-1]}'
     else: sys.exit(f'unknown source {src}')
 
+    # The camera solve's NetVLAD weights (530 MB, MIT) come from one university server; on 10 Dec it answered 429 and a run
+    # stopped. A private copy on this Kaggle account is attached to every job (final/sfm_hloc.py looks there first); if the
+    # copy cannot be made now, the job still tries the download itself, then another model.
+    WDS = f'{KU}/namma-weights'
+    try:
+        rc, st = kg('datasets', 'status', WDS, check=False)
+        if rc or 'ready' not in st.lower():
+            os.makedirs('wts', exist_ok=True); wf = 'wts/VGG16-NetVLAD-Pitts30K.mat'
+            for k in range(4):
+                if subprocess.run(f'curl -fsSL --retry 3 --retry-delay 20 -o {wf} https://cvg-data.inf.ethz.ch/hloc/netvlad/Pitts30K_struct.mat', shell=True).returncode == 0: break
+                time.sleep(40 * (k + 1))
+            assert os.path.exists(wf) and os.path.getsize(wf) > 1e8, 'the weights could not be downloaded here either'
+            json.dump(dict(title='namma-weights', id=WDS, licenses=[dict(name='other')]), open('wts/dataset-metadata.json', 'w'))
+            say(kg('datasets', 'create', '-p', 'wts', '-q')[1][-200:]); kaggle_io.wait_ready(WDS, say)
+        datasets = list(datasets) + [WDS]; say('camera-solve weights: the copy on Kaggle is attached')
+    except Exception as e: say('camera-solve weights: no copy on Kaggle (the job downloads them itself):', str(e)[:160])
+
     if cfg.get('only_if_idle'):                # never beside another of the owner's Kaggle jobs (one GPU session at a time)
         b = kaggle_io.busy(KU, say)
         if b: sys.exit(f'another Kaggle job is running or queued ({b}): nothing started. Push again when it has finished.')

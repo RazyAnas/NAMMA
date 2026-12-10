@@ -291,6 +291,21 @@ the scale (k = 1.107) and the build log. Measured with `cdp.mjs` on this laptop,
 - **Left behind by the token check:** an empty Space `namma-tour-b` in the second account (one small page). Deleting it
   needs the owner's word.
 
+### 10 Dec: timing run 3 failed, and what it showed
+GitHub run 48551934536, Kaggle job `namma-speed`, the 17-minute whole-house video (62,458 video frames at 60 a second).
+- **Queue:** 112 minutes before Kaggle started the job. On 15 Dec the job must be started the moment the video is uploaded,
+  and the second account's run started at the same time.
+- **Frames:** 1,000 frames read from the video in 23 minutes (with the install of the camera-solve tools beside it).
+- **Stopped at the camera solve:** hloc fetches NetVLAD's weights from one university server
+  (`cvg-data.inf.ethz.ch`), which answered "429 Too Many Requests". No model, no tour. Earlier runs passed because the
+  same server answered. This would have cost the day on 15 Dec.
+- **Fix (`final/sfm_hloc.py`, `v3/gh_run.py`):** a private copy of the weights is kept as a Kaggle dataset and attached to
+  every job; else the download is tried five times over seven minutes; else MegaLoc (MIT, part of hloc, weights on GitHub)
+  finds the look-alike frames; else walk-order pairs only. The report says which was used (`look_alike_by`).
+- **Not proven yet:** run 4 (the same settings) is started to prove the fix and to get the stage minutes run 3 did not reach.
+- **Same kind of risk, not yet removed:** ALIKED and LightGlue weights come from GitHub, the object models from Hugging Face.
+  They have not failed, but each is a download inside the job.
+
 ### Things found that the team should know
 - The tour Spaces: `anasrazy/namma-tour` is full (1 GB); `namma-tour-2` holds about 700 MB of its 1 GB, about 270 MB of it
   trial copies from 26 Nov to 10 Dec. A hall tour on Day 1 may spill to a new Space (the code does that by itself, the link
