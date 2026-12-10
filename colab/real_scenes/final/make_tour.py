@@ -352,7 +352,7 @@ OVERLAY = """<style>
       if (!this._grounded && o.y > 0 && this._velocity.y < 0) { this._velocity.y = 0; this._grounded = true; } }; };
   document.getElementById('nm-jump').onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); const w = window.nammaWalk; if (w && w._pendingMove) w._pendingMove[1] = 1; };
   const walkUi = (m) => { document.body.classList.toggle('nm-walk', m === 'walk' && !!window.nammaWalk);
-    if (m === 'walk') { const w = window.nammaWalk; fixJump(w); setEye(eye); if (w && typeof w.capsuleRadius === 'number' && w.capsuleRadius < 0.35) w.capsuleRadius = 0.35; } };   // 0.35 m from walls: the video was filmed from ~1 m, 20 cm away is a smear; a 0.8 m door still passes
+    if (m === 'walk') { const w = window.nammaWalk; fixJump(w); setEye(eye); if (w && typeof w.capsuleRadius === 'number') w.capsuleRadius = 0.25; } };   // the walker's body: 0.25 m, the same as the route grid (it was 0.35 from 27 Nov to 10 Dec, which with wall boxes 12-16 cm proud of the walls stopped people half a metre from a wall)
   const hookUi = () => { const v = window.viewer; if (!v || !v.events) return setTimeout(hookUi, 300); v.events.on('cameraMode:changed', walkUi); walkUi(v.state.cameraMode); };
   hookUi();
   addEventListener('keydown', (e) => { const v = window.viewer; if (!v || v.state.cameraMode !== 'walk' || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
@@ -908,24 +908,21 @@ def objects_layer(run, tour, cam, fov, first):
     return ann, items
 
 def collision(run, tour, faces=150000):
-    """Walk-mode collision = the room box (floor slab + 4 walls: never a hole to fall or walk through) + the furniture from the
-    room mesh (mesh_tsdf.py), cut to the room box above the floor and simplified to ~150k faces. Run 4's full mesh was 3M faces
-    / 63 MB with holes in walls (59 % of voxels observed): too big to download and leaky on its own."""
+    """Walk-mode collision. Since 10 Dec by the rule of collide.py, "seen means solid" (owner: "invisible boundaries when in
+    real life there is nothing there to stop me"; measured on the live switch room: the plan's wall boxes stood 12-16 cm in
+    front of the real walls, 144 loose specks of mesh hung at body height, and the open sides of a plan were solid too):
+      floor slab + a fence at the edge of the room box (never a hole to fall through);
+      the room mesh (mesh_tsdf.py), cut to the room box above the floor, simplified to ~150k faces, without the specks
+      hanging in the air and without what lies in a body-sized tunnel along the filmed walk;
+      the plan's walls only as boxes where that mesh has a hole a body could pass (the mesh itself is the wall elsewhere),
+      opened where the filmed walk crosses them; open sides of the plan: nothing.
+    TOUR_COLLISION=plan: the old way (a box on every side of the plan, open ones too, the mesh as it comes).
+    Run 4's full mesh was 3M faces / 63 MB with holes in walls (59 % of voxels observed): too big to download and leaky alone."""
     import trimesh
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import collide, navgrid as ng
     pl = json.load(open(f'{tour}/plan.json')); s = pl['scale']; lo, hi = np.array(pl['box'][:3]), np.array(pl['box'][3:])
     wj = json.load(open(f'{tour}/walls.json')) if os.path.exists(f'{tour}/walls.json') else None
-    if wj and wj.get('outline'):                                                          # the plan's own closed outline: a floor slab + its sides.
-        # Not room_collision.glb: its four walls are the SfM points' box along other axes and can stand inside the real room
-        c, e = (lo + hi) / 2, hi - lo + 1.0; T = np.eye(4); T[0, 3], T[1, 3], T[2, 3] = c[0], -0.05, c[2]
-        parts = [trimesh.creation.box(extents=(e[0], 0.1, e[2]), transform=T)]
-    else: parts = [trimesh.load(f'{tour}/room_collision.glb', force='mesh')] if os.path.exists(f'{tour}/room_collision.glb') else []
-    if wj:                                                                                 # walls of the floor plan; a side that was never
-        for x0, z0, x1, z1 in wj['walls'] + wj.get('open', []):                            # filmed still stops the walk (nothing to see there)
-            L = float(np.hypot(x1 - x0, z1 - z0)); hgt = float(wj.get('height', 2.5))
-            if L < 0.3: continue
-            T = np.eye(4); u = np.array([x1 - x0, z1 - z0]) / L; T[[0, 2], 0] = u; T[[0, 2], 2] = [-u[1], u[0]]
-            T[0, 3], T[1, 3], T[2, 3] = (x0 + x1) / 2, hgt / 2, (z0 + z1) / 2
-            parts.append(trimesh.creation.box(extents=(L, hgt, 0.12), transform=T))
+    old = os.environ.get('TOUR_COLLISION') == 'plan'
     mesh_meta = f'{run}/mesh/mesh.json'
     mesh_kind = ''
     if os.path.exists(mesh_meta):
@@ -936,6 +933,7 @@ def collision(run, tour, faces=150000):
     edited = f'{run}/mesh/mesh-edited.glb'
     source = edited if os.path.exists(edited) else f'{run}/mesh/mesh.glb'
     use_2dgs = os.path.exists(edited) or mesh_kind != '2dgs'
+    m = None
     if os.path.exists(source) and use_2dgs:
         m = trimesh.load(source, force='mesh'); m.apply_scale(s)
         c = m.triangles_center
@@ -946,8 +944,16 @@ def collision(run, tour, faces=150000):
         if len(m.faces) > faces:
             try: m = m.simplify_quadric_decimation(face_count=faces)
             except Exception as e: print('mesh simplify failed, keeping', len(m.faces), 'faces:', str(e)[:120], flush=True)
-        if len(m.faces): parts.append(m)
-        else: print('WARNING: 2DGS mesh had no faces inside the room box; room and wall boundaries only', flush=True)
+        if not len(m.faces): print('WARNING: 2DGS mesh had no faces inside the room box; room and wall boundaries only', flush=True); m = None
+    if old:                                                                               # every side of the plan is a wall
+        if wj and wj.get('outline'): parts = [collide.slab(lo, hi)]
+        else: parts = [trimesh.load(f'{tour}/room_collision.glb', force='mesh')] if os.path.exists(f'{tour}/room_collision.glb') else []
+        if wj: parts += [collide.wall_box(sg, float(wj.get('height', 2.5))) for sg in wj['walls'] + wj.get('open', []) if np.hypot(sg[2] - sg[0], sg[3] - sg[1]) >= 0.3]
+        if m is not None: parts.append(m)
+    else:
+        parts, rep = collide.assemble(lo, hi, wj, m, ng.camera_path(tour), float((wj or {}).get('height', max(2.5, float(hi[1])))),
+                                      lambda *a: print(*a, flush=True))
+        json.dump(rep, open(f'{tour}/collision.json', 'w'), indent=1)
     if parts:
         trimesh.util.concatenate(parts).export(f'{tour}/collision.glb')
         print('collision:', sum(len(x.faces) for x in parts), 'faces,', round(os.path.getsize(f'{tour}/collision.glb') / 1e6, 1), 'MB', flush=True)
@@ -990,6 +996,9 @@ def navgrid(tour):
         print('nav grid failed:', type(e).__name__, str(e)[:160], flush=True)
         if os.path.exists(f'{tour}/nav.json'): os.remove(f'{tour}/nav.json')
     print('nav grid:', info if info else 'none: no routes in this tour', flush=True)
+    try:                                                                                  # a body walked along the filmed path and between
+        import collide; collide.check(tour, lambda *a: print(*a, flush=True))             # all places: where it is stopped (collision_check.json)
+    except Exception as e: print('walk test not run:', type(e).__name__, str(e)[:160], flush=True)
     return info
 
 
