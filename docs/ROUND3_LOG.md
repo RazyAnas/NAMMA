@@ -541,6 +541,18 @@ against `isp_psnr` in the run will show it.
 **Floater filter, trial 7 and 7b.** Trial 7 stopped at once: "filterFloaters requires a createDevice function (GPU
 voxelization)"; no copy was made. 7b runs the filter as its own pass on the runner's software Vulkan driver
 (`mesa-vulkan-drivers`), with splat-transform 3.13.1, and builds without the filter if no device answers.
+- **7b result (GitHub run 48621712138):** the filter RAN on the software driver. It removed **718 of 1,271,612 splats
+  (0.06 %)**: levels 1,270,894 / 381,268 / 127,089 / 38,127 against 1,271,612 / 381,484 / 127,161 / 38,148 before. The build
+  step took 53 minutes instead of about 4. New copy `tour_r3clean` (folder `20261127-1605-5379...`), not handed to the owner:
+  nothing visible changes.
+- **What it shows:** this model has almost no loose floaters left (it is already our cleaned `solid/clean.ply`). What still
+  looks wrong in it is smear and softness off the filmed path, which a floater filter does not touch. The switch
+  `TOUR_FLOATERS=1` now works and stays off by default; on a new venue it is worth one look only if the raw model shows specks.
+
+**Waiting:** the PPISP challenger run (switch room, quality recipe, colour-grid twin on the second T4) starts when the
+hall-scale run frees the Kaggle account: one job at a time, and the switch-room video is a private dataset of that account.
+Its settings: `FAST_FRAMES` 420, variants `full` = `fbg+dense+prior` and `ppisp` = `ppisp+dense+prior`, both 28,000 steps,
+1.5 M splats (run 2's recipe, which gave 30.02 dB, so only the camera model differs).
 
 ## For the owner (10 Dec, night)
 
