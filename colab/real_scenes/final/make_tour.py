@@ -355,6 +355,27 @@ OVERLAY = """<style>
     if (m === 'walk') { const w = window.nammaWalk; fixJump(w); setEye(eye); if (w && typeof w.capsuleRadius === 'number') w.capsuleRadius = 0.25; } };   // the walker's body: 0.25 m, the same as the route grid (it was 0.35 from 27 Nov to 10 Dec, which with wall boxes 12-16 cm proud of the walls stopped people half a metre from a wall)
   const hookUi = () => { const v = window.viewer; if (!v || !v.events) return setTimeout(hookUi, 300); v.events.on('cameraMode:changed', walkUi); walkUi(v.state.cameraMode); };
   hookUi();
+  // Stopped by something you cannot see (10 Dec; owner: "invisible boundaries when in real life there is nothing there"). Looking
+  // ahead in walk mode nobody sees a knee-high ledge (the switch room has two concrete plinths 0.35 m high in its corners), so
+  // being stopped by one feels like an invisible wall. When the walker is pushed for 0.7 s without getting anywhere and what
+  // it touches is only below hip height, say so once and tip the view down a little so the thing is in the picture.
+  { const held = new Set(), MOVE = /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/; let pushT = -1e9, ref = null, refT = 0, lastSay = -1e9;
+    addEventListener('keydown', (e) => { if (MOVE.test(e.code || '')) held.add(e.code); }, true);
+    addEventListener('keyup', (e) => held.delete(e.code), true); addEventListener('blur', () => held.clear());
+    const touches = (w, y0, y1) => { const c = w._collision || w.collision, p = w._position; if (!c || !p || typeof c.queryCapsule !== 'function') return false;
+      const r = w.capsuleRadius + 0.08, foot = p.y - w.eyeHeight, o = { x: 0, y: 0, z: 0 };
+      try { return !!c.queryCapsule(p.x, foot + (y0 + y1) / 2, p.z, Math.max(0, (y1 - y0) / 2 - r), r, o); } catch (e) { return false; } };
+    const tell = (t) => { const e = document.getElementById('nm-toast'); if (!e) return; e.textContent = t; e.classList.remove('ok'); e.style.display = 'block'; setTimeout(() => { e.style.display = 'none'; }, 5000); };
+    window.nammaBump = { last: null };                                                    // for checks: what was said last, and why
+    const loop = (t) => { requestAnimationFrame(loop); const v = window.viewer, w = window.nammaWalk, st = v && v.state;
+      if (!st || !w || st.cameraMode !== 'walk' || !w._position) { ref = null; return; }
+      const mv = w._pendingMove; if (held.size || (mv && (Math.abs(mv[0]) > 0.2 || Math.abs(mv[2]) > 0.2))) pushT = t;
+      if (t - pushT > 250) { ref = null; return; }                                          // nobody is pushing
+      const p = w._position; if (!ref || Math.hypot(p.x - ref[0], p.z - ref[1]) > 0.06) { ref = [p.x, p.z]; refT = t; return; }   // getting somewhere
+      if (t - refT < 700 || t - lastSay < 8000) return;
+      const low = touches(w, 0.0, 0.6), high = touches(w, 0.75, 1.5); lastSay = t; window.nammaBump.last = { low, high, x: p.x, z: p.z };
+      if (low && !high) { tell('A low ledge is in the way here. Walk around it.'); try { if (w._targetAngles && w._targetAngles.x > -25) w._targetAngles.x = -25; } catch (e) {} } };
+    requestAnimationFrame(loop); }
   addEventListener('keydown', (e) => { const v = window.viewer; if (!v || v.state.cameraMode !== 'walk' || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
     if (e.code === 'KeyE') setEye(eye + 0.1); else if (e.code === 'KeyQ') setEye(eye - 0.1); });
   // every visit (owner, 31 Oct), once the room is in: how to move (the viewer's own controls panel is closed for new visitors by the head script, so one card shows)
