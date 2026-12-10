@@ -3,6 +3,23 @@
 SplatTour's published method (their clean tours come from it) plus what broke on our 22 Oct video. A 2-3 room flat is about
 3 minutes of video, a big room about 2 minutes, a bathroom about 1 minute; up to 10 minutes per floor.
 
+## 15 December, the final: one person films one floor
+The organisers (10 Dec): one member films on 15 Dec, the place is told on the day, "you can expect a floor"; the pitch is on
+17 Dec, so there are about 40 hours to train. Everything below this section still applies; this is the order for the day.
+
+| Step | What | Why |
+|---|---|---|
+| 1 | **Walk the floor once without filming** (5 min). Decide the order of rooms, switch every light on, open the doors that should be open, note rooms with plain walls or mirrors | A plan avoids going back; the lights must not change during a take |
+| 2 | **Take 1, the whole floor in one video**, at most 15 minutes: corridor first, then each room off it, in and out through every doorway, the three loops inside each room | One video keeps all rooms in one model; 17 minutes of video is the longest we have run (the whole-house test) |
+| 3 | **Take 2, the same walk again from the other end**, as a separate video | Insurance: it is trained on the second Kaggle account. If take 1 has a break, take 2 covers it |
+| 4 | **If the floor is too long for 15 minutes: one video per wing**, each starting and ending at the same landmark (the lift lobby, a stair door), filmed slowly from two sides | The shared landmark is what joins the videos |
+| 5 | **Tape measure: one length in every room and two in the corridor** (a door width, a window, the corridor width). Write them down with a photo of where the tape was | The twin's scale is a guess until one taped length is entered; the others become the accuracy sheet shown to the judges |
+| 6 | **Photos of signs and room numbers**, and a note of what each room is | Places and search need the real names |
+| 7 | **Upload both videos from the venue** if the network allows, else as soon as you are back | The fast run gives a first tour within the hour; the quality run takes the night |
+| 8 | **Ask before leaving: can one of us come back on 16 Dec for 20 minutes?** | The AR walk can only be filmed there once the twin exists |
+
+Phone: battery above 80 %, 10 GB free, flight mode with Wi-Fi off while filming (no calls in the video), a second phone as a spare.
+
 ## Before you press record
 | Do this | Why |
 |---|---|
