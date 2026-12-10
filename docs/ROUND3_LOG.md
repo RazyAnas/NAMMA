@@ -1,32 +1,97 @@
-# Round 3 log (final at IIT Bombay, 16–17 Dec 2026)
+# Round 3 log (final at IIT Bombay, 15–17 Dec 2026)
 
-One place for what is done, what is proven and how, and what is not done. Branch `round3/finale`, cut from `main` on 10 Dec.
-The agreed plan is in the section "Plan" below. Update this file with every piece of work; nothing counts as done without a
-line under "Proof".
+One place for what we must achieve, what the product has, what is done and proven, and what is not. Branch `round3/finale`.
+**Read section 0 first and update it with every piece of work.** Nothing counts as done without a line under "Proof".
+The dated entries under "Done" are the evidence; section 0 is the summary that must always be true.
 
-## Plan (agreed 10 Dec, after three independent reviews)
+## 0. Master register (kept current; last updated 10 Dec, night)
 
+### 0.1 What we must achieve
+- **Win the final of Techfest IIT Bombay "Namma Space" (sponsor Juspay).** Scoring: field capture 20 %, reconstruction quality
+  20 %, web viewer and UX 20 %, spatial search and paths 20 %, pitch and Q&A 20 %, on-site AR bonus 10 % (and the Juspay job
+  consideration needs the full pipeline with AR). Rule 4: original work; third-party tools with licence compliance and credit.
+- **Dates:** 13 Dec (Sun, end of day): every team member fills the details form himself, with the Team ID exactly as on the
+  portal (TM-XXXXXXXXXXX). 15 Dec: one member films the venue ("you can expect a floor"; place to be told). 17 Dec (Thu):
+  10 min presentation + 5 min jury questions in the Lecture Hall Complex; a live demo of the reconstructed area is expected.
+- **The jury's own list (official message, 10 Dec). Each must be explained in depth; this is a MUST of the plan:**
+  1. SOP of image capturing: the step-by-step procedure and how difficult areas are handled.
+  2. 3D reconstruction: the full pipeline, the choices made, the quality of the result.
+  3. POI: how they are detected, labelled and placed.
+  4. Navigation: how the walkable map is built and routes are planned.
+  5. Scalability: a full building, a campus or larger, and what real-world deployment takes.
+- **Speakers (owner, 10 Dec):** Faraz opens; Raiyan runs the demonstration and some technical parts; Suryansh explains
+  technical parts, use case, data and graphs; Raj explains one part. Guides: `docs/pitch/` (one file per person).
+- **The owner's bar:** very high quality, real-looking, fast on phones, the best demo in the room, "follow the path of
+  Namma Yatri" (open numbers shown first, open source, proof anyone can check).
+
+### 0.2 The owner's standing rules
+1. **Nothing the product already has is removed, hidden or left switched off without the owner's word.** Before a link is
+   handed over, `scripts/site_look/features.js` is run on it and compared with the team's reference tour (0.3).
+2. Earlier tours are never changed. New work goes to a new copy with its own link.
+3. No experiments and nothing from scratch: take the best existing, proven work (open source first), adapt it, credit it in
+   `CREDITS.md`, keep to its licence (Rule 4 of the brief). Non-commercial models stay out of the product.
+4. UX principles first on every screen; loading in the centre with a percentage.
+5. No printed markers. Nothing from Niantic's binaries. No other product's logos, icons or wording.
+6. No downloads on the owner's laptop; Kaggle only through GitHub Actions, one job per account; no tokens in git, chat or logs.
+7. Check every result yourself before handing it over; end with lists for approval and for the owner to check.
+8. This log is updated with every piece of work: what was asked, what was done, the proof, what is not done.
+
+### 0.3 What the product has (so nothing is dropped again)
+Checked with `scripts/site_look/features.js` on 10 Dec. "Team tour" = `SuryanshSinha2801/NAMMA`'s live tour of the switch
+room (run `20261127-1605`); "new copy" = `tour_r3team`, the copy built on `round3/finale`.
+
+| Feature | Where it lives | Team tour | New copy |
+|---|---|---|---|
+| Walk mode with collision, jump onto furniture | viewer + `collision.glb` (`final/make_tour.py`, `collide.py`) | on | on (rebuilt 10 Dec: flush walls, no hanging specks) |
+| Floor plan, click a point to route there | `make_tour.py` OVERLAY | on | on |
+| Six filmed spots with photos | `settings.json`, `overlay.json` | on | on |
+| Places with pins, categories, notes | `pois.json` (saved in the page's admin mode) | 12 | 12 (carried over 10 Dec; were 0) |
+| Help cards ("Panel safety", "Using this tour") | `pois.json`, category `help` | 2 | 2 (carried over 10 Dec; were 0) |
+| Search: places, "near me", "nearest exit", "within 2 m of ...", "panels near Spot 3" | `poi_core.js`, `poi_overlay.js` | on | on |
+| Routes: A* on the walkable grid, length and time, "Take me there" | `poi_core.js`, `nav.json` | on | on |
+| Routes on stepped floors, "Avoid steps" | `poi_core.js` (10 Dec) | no | on |
+| **Ask NAMMA assistant** (Gemini through the team's relay; sees the current view; tools: route, show a spot, open a help card, pin a thing) | `agent_overlay.js`, `agent_worker/`, switch file `agent.json` | on | **on (was OFF until 10 Dec, see the entry below)** |
+| **Voice**: talk to it (browser speech recognition), it speaks the answer | `agent_overlay.js` | on | **on (was OFF)** |
+| **11 answer languages** (auto + English + 9 Indian languages) | `agent_overlay.js` | on | **on (was OFF)** |
+| "Find ... with AI" (in-browser model, 65 MB on first use) | `poi_overlay.js` | on | on |
+| Admin mode `?admin=1`: add places and help cards, obstacles, walkable area, collision editor | `poi_overlay.js`, `v3/collision_editor.html` | on | on (tools shown only in admin mode since the UX pass) |
+| On-site AR page, two-tap lock, guidance, demo mode | `ar_page.html`, `ar_core.js` | older AR page | on (10 Dec version; not run on a phone) |
+| Ruler, taped scale, accuracy sheet | `poi_overlay.js` (10 Dec) | no | on (scale 1.107, provisional) |
+| "About this 3D model" build log (minutes, frames, dB, cost) | `make_tour.py`, `tour.json` (10 Dec) | no | on |
+| Picture quality Auto / Low / Balanced / High, slow-device governor | `make_tour.py` | on | on |
+| Thin (40 %) and lite (25 %) models for phones | `scripts/copy_tour.py` | on | replaced by streamed levels of detail |
+| Streamed levels of detail, loading in the centre with % | `make_tour.py` `head()` (10 Dec) | no | on |
+| Automatic object labels in the scene | `final/objects_job.py` -> `settings.json` | removed on that tour | on (4 labels) |
+
+Outside the tour page, in the repo and not touched in round 3: the website (public works, library, create, sign in with
+Hugging Face, own keys), the Android capture app, the phone studio, the inbox pipeline, panorama-to-3D, generated worlds.
+
+### 0.4 Plan and status
 **Must**
-| # | Item | Status |
+| # | Item | Status (10 Dec, night) |
 |---|---|---|
-| 1 | Hall-scale Day 1: `venue` preset from a timed rehearsal, preview twin within 30 min, second capture as insurance | **candidate preset written; timing run 3 started on the whole-house test video (10 Dec). No numbers yet. Preview within 30 min: not built** |
-| 2 | Routes that respect tiers; step-free; nearest exit | **code done and tested on synthetic halls; no real stepped scan yet** |
-| 3a | Collision you can trust (seen means solid) + walk test | **built, trial published and measured; owner's check pending; one part open (see 10 Dec, second entry)** |
-| 3 | First picture on a phone in under 3 s (streamed format, coarse level first) | **built and trial published: 26.0 s -> 7.1 to 7.7 s on a phone-size window on 4G. The 3 s mark is NOT met** |
-| 4 | AR the judge walks: two-tap lock, redone guidance screen | **built and merged (10 Dec); run in a desktop browser and an emulated AR session only. NOT run on a phone** |
-| 5 | Accuracy sheet against a tape measure; measure tool; one-tape scale | **built, tested on a local copy; no real taped length yet (needs someone in the room with a tape)** |
-| 6 | Build log on the tour; licence and credits file | **built; `CREDITS.md` written. One licence problem found (Qwen2.5-VL-3B is research-only)** |
-| 7 | Pitch rehearsed five times; backup video on Day 1 | team |
+| 0 | **Feature parity: every copy has everything the team tour has** | **done for `tour_r3team` (assistant, voice, places, help cards back on); feature check written** |
+| 1 | Hall or floor scale on 15 Dec: `venue` preset from a timed run; second run on the other Kaggle account as insurance | **timing run 3 failed (weights server refused); fixed with four fallbacks; run 4 on Kaggle. No floor-scale numbers yet** |
+| 2 | Routes that respect tiers; step-free; nearest exit | code done, tested on synthetic halls; no real stepped scan |
+| 3a | Collision you can trust + walk test | built, published, measured; owner's check pending; low ledges still stop the walker (now it says so) |
+| 3 | First picture on a phone in under 3 s | streamed format live: 26 s -> 7.2 s at phone size on throttled 4G, 3.8-4.0 s on the laptop's line. **3 s not met**; not run on a real phone |
+| 4 | AR the judge walks: two-tap lock | built and merged; **not run on a phone** |
+| 5 | Accuracy sheet, ruler, one-tape scale | built; provisional scale from the owner's window (1.76 m taped, 1.59 m in the model); exact length still to be entered |
+| 6 | Build log on the tour; `CREDITS.md` | built. Licence problem open: Qwen2.5-VL-3B is research-only |
+| 7 | **The jury's five topics + the demo: one run-of-show, four speaker guides, question bank, glossary** (`docs/pitch/`) | **written 10 Dec from researched sources; the team has not rehearsed** |
+| 7b | Pitch rehearsed five times, timed; backup screen recording; details form by 13 Dec | team |
+| 10 | Several videos, one floor (moved up: "you can expect a floor") | not built |
 
 **Should, only when the Musts are green:** 8 camera positioning as an upgrade to the two taps · 9 event mode with pay/book
-links · 10 several videos, one venue · 11 assistant sees beyond the current view, pins with proof · 12 presence as dots.
+links · 11 assistant sees beyond the current view · 12 presence as dots · 13 holes filled from the good angles (owner's idea,
+10 Dec; shortlist of existing methods in the entry below) · 14 an open-numbers page per tour, in the way of nammayatri.in/open.
 
-**Cut:** AR avatars and voice call, see-through walls, screen-off mode, 8th Wall, closure sync, map-format export, extra
-languages, build-time place suggestions, capture-app changes, `quality` preset on Day 1, new trainers or repair models,
-anything from Niantic's binaries.
+**Never built and set aside by the three reviews (nothing existing was removed by this list):** AR avatars, a voice *call*
+between two visitors, see-through walls, screen-off mode, 8th Wall, closure sync, map-format export, more interface languages
+than the assistant's 11, build-time place suggestions, capture-app changes, new trainers.
 
-**Waiting on the team:** three questions to the organisers (is the Day 2 pitch inside the venue; one floor or more; Day 1
-time limit) · rehearsal 1 video of the largest stepped room available · the other Kaggle accounts' tokens as GitHub secrets.
+### 0.5 Waiting on the owner or the team
+See the newest "For your approval" and "For you to check" lists at the end of this file.
 
 ## Done
 
