@@ -371,6 +371,83 @@ GitHub run 48551934536, Kaggle job `namma-speed`, the 17-minute whole-house vide
 - **Same kind of risk, not yet removed:** ALIKED and LightGlue weights come from GitHub, the object models from Hugging Face.
   They have not failed, but each is a download inside the job.
 
+### 10 Dec, night: the owner found the assistant, voice and "other stuff" gone from the new copy
+**Owner:** "Who asked u to remove gemini ai and voice talk and other stuffs from it? add everuthing to log otherwise u will
+forget waht we have to acheive and what we have done."
+
+**What was actually missing on `tour_r3ux` (and on every copy made on this branch), measured against the team's tour:**
+| Missing | Cause |
+|---|---|
+| Ask NAMMA (Gemini), voice in and out, 11 languages | The code is in every page, but it stays off without a file `agent.json` beside the tour. Only `deploy-tour.yml` wrote that file; `v3/tour_publish.py` never did. Nobody removed anything; the switch was never set, and I did not compare the copy with the team's tour before handing it over |
+| 12 places and 2 help cards | They were saved on the team's Space only. My copies were built from the raw run, which has none; the repo file I added for the taped scale had an empty list |
+| Six spots only | My copies showed 4 automatic object labels the owner had had removed on 29 Nov ("i want it back to six"; 5 of 6 were wrong) |
+
+**Fixes**
+- `v3/AGENT.json` holds the relay's address; `tour_publish.switch_on` writes `agent.json` (and an empty `pois_ai.json`) into
+  every tour it publishes. Test: `test_a_published_tour_gets_the_assistant_switch`.
+- `v3/pois/20261127-1605.json` now holds the team's 14 entries (same room frame: floor, spots and route-grid origin are
+  identical on both tours) plus the taped scale.
+- `tour_publish.publish` leaves the automatic object labels out unless `PUBLISH.json` `"env": {"TOUR_OBJECTS": "1"}`.
+- Assistant on a phone: its button sat on the AR button, the loading pill lay across the answer, a route it started covered
+  its header and close button. Now: button under the AR button; the open panel sits under the route bar's row, the plan
+  and AR button step aside, the pill waits at the bottom; 44 px buttons.
+- `scripts/site_look/features.js`: lists what is switched on in any tour. Rule 1 of section 0.2 is to run it before a link
+  is handed over.
+- Section 0 of this file: goals, rules, the feature inventory, status.
+
+**Proof** (new copy `tour_r3team`, second account's Space, folder `20261127-1605-f2b1...`; earlier tours untouched)
+- Publish log: "places: 14", "assistant (Ask NAMMA, voice): on".
+- `features.js` on the link: assistant on, relay ok, microphone and speak buttons, 11 languages, 12 places, 2 help cards,
+  6 spots, ruler, scale 1.107, build log, AR page, streamed levels, collision; no page errors.
+- A real question on the link at phone size ("What is this room and where is the main door?"): answered in 12.5 s
+  ("an electrical panel room ...") and started the route to Main door.
+- `pytest tests/v3`: 149 passed, 5 skipped. Browser tests: 44 passed.
+- **Not proven:** the microphone on a real phone (speech recognition needs a person talking); saving a new place from the
+  page with the second account's sign-in.
+
+### 10 Dec, night: the official message, the demo guides, and where they are
+- Official message (10 Dec) recorded in section 0.1: form by Sun 13 Dec; 10 + 5 minutes on Thu 17 Dec; the five topics.
+- **The speaker guides are not in git.** Both repositories are public, and we read other finalists' runbooks in theirs.
+  They are in `docs/pitch/` of the working copy (ignored through `.git/info/exclude`): `README.md` (run of show, the path of
+  Namma Yatri, slides, fallback ladder, calendar, sources), one guide per speaker, `QA_BANK.md`, `GLOSSARY.md`. The owner
+  decides whether they go anywhere else.
+- Built from three research passes of 10 Dec: Namma Yatri and Juspay from their own pages and talks, and demo practice
+  from judges' and organisers' write-ups; a fact sheet of what our code does per jury topic, with file references and
+  tags measured / built / not built; every source linked in the guides.
+- Speaking parts are counted: 576 seconds at 135 words a minute, inside the 10 minutes with the handoffs.
+- **Not done:** no slides yet; nobody has rehearsed; venue numbers are blanks until 16 Dec.
+- **Found while writing them (stale text in the code, do not repeat on stage):** `sfm_hloc.py` docstring says SuperPoint and
+  PINHOLE (the code runs ALIKED and one radial-distortion camera); `navgrid.py` docstrings say 0.15 m (code: 0.20 m);
+  `objects3d.py:14` says Qwen2.5-VL-3B is Apache (it is research-only); the capture guide says the walker stays 0.35 m from
+  walls (code: 0.25 m).
+
+### 10 Dec, night: "fill the holes from the good angle" (owner's idea), what exists
+Research pass with licences (links in the pass's table; summary):
+- Methods that repair a bad view from a good reference view exist (Difix3D+, GSFix3D, Binocular3DGS's warp loss), but their
+  code is non-commercial or needs far more than a T4. NVIDIA Fixer is commercially usable but takes no reference image,
+  lists Ampere-class GPUs only, and NVIDIA's own sample gains 0.03 dB. Our own Fixer trial (30 Oct, NOTES.md) made flat
+  walls blotchy off the filmed path (+55 % mottling) and was dropped.
+- Nothing found meets all three of: commercial licence, runs on a T4, ready script for gsplat.
+- What does meet them: the needle guard we already have (27 Nov: ceiling and tray clean), the tilted filming loops now in
+  the capture guide, gsplat's own flags (`--antialiased`, `--random_bkgd`, opacity floor), and splat-transform's
+  `--filter-floaters` / `--filter-cluster` (MIT; they only remove splats; they need a GPU, not checked on a runner).
+- **Decision needed from the owner:** one check of `--filter-floaters` on a copy of the switch room (plan item 13).
+  A self-consistency loss can firm up what was filmed; it cannot invent a floor that was never filmed.
+
+### 10 Dec, night: what a paid GPU would change (owner's question)
+- Budget named by the owner: ₹100 to ₹1,000 in total for three days; wants to see a result before paying.
+- Prices seen 10 Dec: RTX 4090 about ₹24-45 an hour (Vast.ai), ₹31 (RunPod community); L4 ₹41 and A100 40 GB ₹84 an hour at
+  Jarvislabs (Indian cards, ₹500 minimum). Minimum top-ups: about ₹450 (Vast), ₹500 (Jarvislabs), ₹900 (RunPod). So ₹100
+  buys nothing; ₹500 is 6-12 hours; ₹1,000 is 12-32 hours.
+- Speed: no measured T4-against-4090 number for splat training was found. gsplat's docs give 2 M MCMC splats in 21.8 min on
+  an A100; our T4 runs took 17.6 min for 15,000 steps and about 3.4 h for 67,500. The 4-8 times figure is an inference.
+- The COLMAP step is CPU-bound: Kaggle gives 4 cores, rented machines 12-60.
+- Memory is not our limit (2 M splats use about 3.4 GB in gsplat's table).
+- Free trial: Modal gives 30 dollars of credit a month (about 13 h of A100). The pipeline is written for Kaggle; running it
+  on Modal or a rented machine is not built.
+- So a paid GPU buys time, no queue and more attempts inside the 40 hours; it does not change the picture of a given recipe.
+  The existing preview of that difference: the 5.8 h build against the 55 min build of the same room.
+
 ### Things found that the team should know
 - The tour Spaces: `anasrazy/namma-tour` is full (1 GB); `namma-tour-2` holds about 700 MB of its 1 GB, about 270 MB of it
   trial copies from 26 Nov to 10 Dec. A hall tour on Day 1 may spill to a new Space (the code does that by itself, the link
