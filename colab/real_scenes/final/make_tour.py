@@ -174,7 +174,8 @@ OVERLAY = """<style>
        the loading pill lay across the answer. Button under the AR button; while the panel is open it has the space below the
        search box to itself and the pill waits at the bottom. (agent_overlay.js adds its styles later: `body` makes these win.) */
     body #nm-askbtn{top:calc(max(12px,env(safe-area-inset-top)) + 104px);height:44px}
-    body #nm-agent{top:calc(max(12px,env(safe-area-inset-top)) + 56px);left:16px;right:16px;width:auto;max-height:min(58vh,520px)}
+    body #nm-agent{top:calc(max(12px,env(safe-area-inset-top)) + 116px);left:16px;right:16px;width:auto;max-height:min(52vh,480px)}   /* under the route bar's row: a route the assistant starts must not cover its header and close button */
+    body #nm-agent .ic{width:44px;height:44px} body #nm-agent .mic{min-width:44px;min-height:44px}
     body.nm-asking #nm-plan,body.nm-asking #nm-ar,body.nm-asking #nm-askbtn{display:none!important}
     body.nm-asking #nm-sharp{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%)}
     #nm-plan .nm-btn{min-width:44px;min-height:44px} .sse-ui button{min-width:40px;min-height:40px}}
