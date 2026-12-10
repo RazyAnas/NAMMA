@@ -9,11 +9,11 @@ line under "Proof".
 **Must**
 | # | Item | Status |
 |---|---|---|
-| 1 | Hall-scale Day 1: `venue` preset from a timed rehearsal, preview twin within 30 min, second capture as insurance | not started. Owner, 10 Dec: no rehearsal video for now; use the Kaggle account already set up |
+| 1 | Hall-scale Day 1: `venue` preset from a timed rehearsal, preview twin within 30 min, second capture as insurance | **candidate preset written; timing run 3 started on the whole-house test video (10 Dec). No numbers yet. Preview within 30 min: not built** |
 | 2 | Routes that respect tiers; step-free; nearest exit | **code done and tested on synthetic halls; no real stepped scan yet** |
 | 3a | Collision you can trust (seen means solid) + walk test | **built, trial published and measured; owner's check pending; one part open (see 10 Dec, second entry)** |
 | 3 | First picture on a phone in under 3 s (streamed format, coarse level first) | **built and trial published: 26.0 s -> 7.1 to 7.7 s on a phone-size window on 4G. The 3 s mark is NOT met** |
-| 4 | AR the judge walks: two-tap lock, redone guidance screen | in progress in its own session (branch from `round3/finale`) |
+| 4 | AR the judge walks: two-tap lock, redone guidance screen | **built and merged (10 Dec); run in a desktop browser and an emulated AR session only. NOT run on a phone** |
 | 5 | Accuracy sheet against a tape measure; measure tool; one-tape scale | **built, tested on a local copy; no real taped length yet (needs someone in the room with a tape)** |
 | 6 | Build log on the tour; licence and credits file | **built; `CREDITS.md` written. One licence problem found (Qwen2.5-VL-3B is research-only)** |
 | 7 | Pitch rehearsed five times; backup video on Day 1 | team |
@@ -176,4 +176,33 @@ It is not a real phone: a mid-range Android will be slower at starting the 3D vi
 - **Licence problem found:** `Qwen/Qwen2.5-VL-3B-Instruct` (names objects, checks AI-found places) is under the Qwen
   Research licence, not a commercial-use one; the code comment said Apache-2.0. Not replaced. The 7B model is Apache-2.0
   but does not fit one T4 at full precision. `plyfile` is GPL-3.0, used at build time only.
+
+### 10 Dec: item 4, two-tap AR merged
+- The AR session's branch (`claude/youthful-rhodes-cabef0`, three commits) is merged into `round3/finale`. Its own notes,
+  with the operator's steps and the 20-minute phone test, are `docs/AR_TWO_TAP.md`.
+- **Checked here before merging:** the lock maths read through (`ar_core.fromTwoPoints`: turn, shift and scale from two
+  floor marks, refused when the marks are under 1.5 m apart, differ from the plan by over 15 %, are not on one floor, or
+  put the phone over 2 m outside the scan); its 17 tests pass with all the others; `ar.html?demo=1` opened at phone size
+  on a local copy, a place picked, the guidance screen ran (band, turn chip, "Demo: not your real position").
+- **Joined to the tour:** the AR page takes the tour's taped scale (`pois.json` `scale.k`) when `anchors.json` has none;
+  the tour's AR button now shows whenever the tour has `ar.html` (before: only with the old shape map) and sends a device
+  without AR to the demo walk; `index.html?to=<place>` opens the route (the AR page's "Show me in 3D").
+- **Not proven:** anything on a real phone: the floor hit test, how well a person aims, drift, camera permission, voice,
+  vibration. The phone test in `docs/AR_TWO_TAP.md` is the next step and needs three Android phones in a scanned room.
+- **Known limit that matters for the pitch:** a single door (0.9 m) is too narrow to lock on; pairs 4 m or more apart give
+  19 locks of 20 within 30 cm at 10 m (computed with a 3 cm tap error, which is an assumption until the phone test).
+
+### 10 Dec: item 1, timing run 3 started
+- **Candidate preset `venue`** (`v3/PIPELINE.json`): the fast recipe, 'full' = 15,000 steps and 2 M splats on one T4,
+  'preview' = 7,000 steps and 1 M splats on the other at the same time, 300 frames per 5 minutes of walking, at most 1,000.
+- **Run:** `v3/FASTRUN.json` n = 3, GitHub run 48551934536, Kaggle job `namma-speed`, on the 17-minute whole-house test
+  video (the largest scene the project has; non-commercial test data, for timing only). Wanted: minutes of the camera solve
+  at about 1,000 frames, training, preview, mesh, objects.
+- **Not done:** no result yet. A preview tour published while the full model still trains is not built. No stepped hall.
+
+### Things found that the team should know
+- The tour Spaces: `anasrazy/namma-tour` is full (1 GB); `namma-tour-2` holds about 700 MB of its 1 GB, about 270 MB of it
+  trial copies from 26 Nov to 10 Dec. A hall tour on Day 1 may spill to a new Space (the code does that by itself, the link
+  then starts with `anasrazy-namma-tour-3`). Deleting old trial folders needs the owner's word.
+- `tour publish` does not start by itself on a push to `round3/finale`; it is started by hand (`gh workflow run`).
 
