@@ -284,6 +284,9 @@ the scale (k = 1.107) and the build log. Measured with `cdp.mjs` on this laptop,
   finished (one run returned nothing). No gain shows on this laptop, which is what the release notes predict: the gain
   they report is on older iPhones. It has the page before the UX pass. **Not decided:** whether Day 1 uses 1.44; that needs a
   real iPhone and a real Android phone side by side.
+- **Throttled 4G, phone size, `tour_r3ux`:** first picture 7.2 s (trial 2: 7.1-7.7 s, so no change there, as expected: the
+  first picture waits for the viewer script and the coarse level, not for the pieces). The time to full detail from that run
+  is not usable: the page stalled for half an hour with 0 frames a second, most likely the laptop sleeping. Not measured.
 - **Proves the two-account publish:** results and link files in the first account, tour folders in the second.
 - **Left behind by the token check:** an empty Space `namma-tour-b` in the second account (one small page). Deleting it
   needs the owner's word.
