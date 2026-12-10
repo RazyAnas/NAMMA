@@ -248,13 +248,14 @@ if __name__ == '__main__':
     if hd and not rb:                                                                     # page only: current viewer start options
         h = open(f'{tour}/index.html').read(); b = re.search(r'q\.set\("budget","(\d+)"\)', h)
         jsl = open(f'{tour}/index.js').read() if os.path.exists(f'{tour}/index.js') else ''   # which quality settings this tour's viewer has
-        h = make_tour.head(h, 'lod' if os.path.isdir(f'{tour}/lod') else 'sog', int(b.group(1)) if b else 4, make_tour.viewer_levels(jsl))
+        h = make_tour.head(h, 'lod' if os.path.isdir(f'{tour}/lod') else 'sog', int(b.group(1)) if b else 4, make_tour.viewer_levels(jsl), make_tour.poster_of(tour))
         if os.path.exists(f'{tour}/overlay.json'): h = make_tour.overlay(h)                # current floor plan / spots / controls UI
         js_path = f'{tour}/index.js'
         if not os.path.exists(js_path) or os.path.getsize(js_path) == 0:                 # emptied by the 31 Oct publish bug: take it back
             js_path = restore_js(api, repo, f'{run}/{src}/index.js', js_path)               # from the newest commit where it wasn't empty
         js = open(js_path).read(); assert len(js) > 100000, f'viewer index.js looks wrong ({len(js)} bytes)'
         open(f'{tour}/index.js', 'w').write(make_tour.patch_js(js))                       # read first, then write (never truncate before reading)
+        make_tour.minify_js(f'{tour}/index.js')
         assert os.path.getsize(f'{tour}/index.js') > 100000
         open(f'{tour}/index.html', 'w').write(h)
         arp = make_tour.ar_page()                                                           # the on-site AR page beside it

@@ -178,11 +178,14 @@ OVERLAY = """<style>
   const box = (wj && wj.box) || [f.x0, 0, f.z0, f.x0 + f.w / f.px, H, f.z0 + f.h / f.px];
   const go = (i) => { try { window.viewer.selectAnnotation(i); } catch (e) {} };
   const P = (x, z) => [(x - f.x0) * f.px, (z - f.z0) * f.px];                              // room metres -> floor-plan pixels
+  // nothing that is not needed for the first picture is fetched before it (10 Dec: the 426 kB floor-plan picture and the spot
+  // photos were downloaded ahead of the room itself on a slow line)
+  const whenShown = (fn) => { const k = setInterval(() => { if (document.body.classList.contains('namma-show')) { clearInterval(k); fn(); } }, 200); };
   const NS = 'http://www.w3.org/2000/svg', el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   // 2D plan: the top-down picture (dimmed), solid cream walls, spots; `big` adds labels
   function plan2d(big) {
     const sv = el('svg', { viewBox: `0 0 ${f.w} ${f.h}`, class: 'nm-svg', preserveAspectRatio: 'xMidYMid meet' });
-    el('image', { href: './floorplan.png', x: 0, y: 0, width: f.w, height: f.h, opacity: 0.42 }, sv);
+    { const im = el('image', { x: 0, y: 0, width: f.w, height: f.h, opacity: 0.42 }, sv); whenShown(() => im.setAttribute('href', './floorplan.png')); }
     walls.forEach(w => { const [a, b] = P(w[0], w[1]), [c, d] = P(w[2], w[3]); el('line', { x1: a, y1: b, x2: c, y2: d, class: 'wall', 'stroke-width': Math.max(4, 0.13 * f.px) }, sv); });
     openW.forEach(w => { const [a, b] = P(w[0], w[1]), [c, d] = P(w[2], w[3]), t = Math.max(2, 0.05 * f.px);   // not filmed: a thin dashed side, never a solid wall
       el('line', { x1: a, y1: b, x2: c, y2: d, class: 'wall open', 'stroke-width': t, 'stroke-dasharray': `${3 * t} ${3 * t}` }, sv); });
@@ -228,10 +231,11 @@ OVERLAY = """<style>
     m.me.setAttribute('cx', x); m.me.setAttribute('cy', y); m.me.style.display = m.cone.style.display = '';
     m.cone.setAttribute('d', `M${x},${y} L${x + L * Math.cos(a - s)},${y + L * Math.sin(a - s)} A${L},${L} 0 0 1 ${x + L * Math.cos(a + s)},${y + L * Math.sin(a + s)} Z`); };
   // spots bar at the bottom (laptops; hidden on phones, where the floor plan is the way to jump)
-  o.spots.forEach((s, i) => { const b = document.createElement('button'); b.title = s.title; b.innerHTML = `<img src="./${s.thumb}" alt=""><span>${s.title}</span>`; b.onclick = () => go(i); document.getElementById('nm-strip').appendChild(b); });
+  o.spots.forEach((s, i) => { const b = document.createElement('button'); b.title = s.title; b.innerHTML = `<img data-src="./${s.thumb}" alt=""><span>${s.title}</span>`; b.onclick = () => go(i); document.getElementById('nm-strip').appendChild(b); });
+  whenShown(() => document.querySelectorAll('#nm-strip img[data-src]').forEach((im) => { im.src = im.dataset.src; }));
   // full floor plan: 2D / 3D (solid walls, drag to rotate), click a point to enter
   const fp = document.getElementById('nm-fp'), v2 = document.getElementById('nm-fp2d'), cv = document.getElementById('nm-fp3d'), cap = document.getElementById('nm-fpcap');
-  const big = plan2d(true); v2.appendChild(big.sv); relabel(big.sv); let mode = '2d', yaw = -0.6, pitch = 0.95, img = new Image(); img.src = './floorplan.png';
+  const big = plan2d(true); v2.appendChild(big.sv); relabel(big.sv); let mode = '2d', yaw = -0.6, pitch = 0.95, img = new Image(); whenShown(() => { img.src = './floorplan.png'; });
   const openFp = () => { fp.style.display = 'flex'; setMode(mode); }; const closeFp = () => { fp.style.display = 'none'; };
   document.getElementById('nm-exp').onclick = (e) => { e.stopPropagation(); openFp(); }; document.getElementById('nm-mini').onclick = openFp; document.getElementById('nm-fpx').onclick = closeFp;
   fp.onclick = (e) => { if (e.target === fp) closeFp(); };
@@ -889,6 +893,8 @@ def plan(examples, data, run, tour):
     Wp, Hp, px = floorplan(run, tour, M)                                                   # top-down picture for the minimap
     from PIL import Image
     os.makedirs(f'{tour}/thumbs', exist_ok=True)
+    try: im0 = Image.open(p.image_paths[0]).convert('RGB'); im0.thumbnail((960, 960)); im0.save(f'{tour}/poster.jpg', quality=72)   # behind the loading spinner
+    except Exception as e: print('poster not written:', str(e)[:100], flush=True)
     for n, i in enumerate(spots):
         Image.open(p.image_paths[i]).convert('RGB').resize((240, int(240 * Hd / Wd))).save(f'{tour}/thumbs/spot{n + 1}.jpg', quality=82)
     overlay = dict(floor=dict(x0=float(lo[0]), z0=float(lo[2]), px=px, w=Wp, h=Hp),
@@ -928,7 +934,7 @@ def objects_layer(run, tour, cam, fov, first):
     print('tour objects:', len(items), [x['label'] for x in items], flush=True)
     return ann, items
 
-def collision(run, tour, faces=150000):
+def collision(run, tour, faces=int(os.environ.get('TOUR_COLLISION_FACES', 80000))):   # 80k since 10 Dec (was 150k: 2.7 MB fetched before the first picture)
     """Walk-mode collision. Since 10 Dec by the rule of collide.py, "seen means solid" (owner: "invisible boundaries when in
     real life there is nothing there to stop me"; measured on the live switch room: the plan's wall boxes stood 12-16 cm in
     front of the real walls, 144 loose specks of mesh hung at body height, and the open sides of a plan were solid too):
@@ -1073,7 +1079,7 @@ MODEL_PICK = ('var T=q.get("model")||"";try{if(/^(lite|full)$/.test(T))sessionSt
 GAMEPAD_SHIM = 'try{if(typeof navigator!=="undefined"&&typeof navigator.getGamepads!=="function")navigator.getGamepads=function(){return[];};}catch(e){}'
 
 
-def head(html, fmt, bud=4, levels=False):
+def head(html, fmt, bud=4, levels=False, poster=None):
     """The viewer start options, put first in <head>. Also used to update a published tour's page (tour_publish.py head).
     levels: the viewer has quality levels (1.42: localStorage 'quality' = performance / default / high); older ones (1.37-1.41)
     only have 'performanceMode' (half resolution). viewer_levels(index.js) tells which."""
@@ -1081,7 +1087,11 @@ def head(html, fmt, bud=4, levels=False):
                   html, count=1)                                                         # an earlier version
     # streamed LOD: no fixed budget (the viewer sizes it for the device), but 'fullload': the loading screen stays until full
     # detail is in, so nobody sees a blurry room first (owner, 30 Oct: "load full room at once ... else people think it's bad")
-    pre = 'if(!q.has("fullload"))q.set("fullload","1");' if fmt == 'lod' else 'if(!q.has("budget"))q.set("budget","%d");' % bud
+    # 10 Dec: a streamed tour now shows its coarse level at once and sharpens as the rest arrives (a phone on 4G waited 25.6 s
+    # for the first picture of the live switch room: measured with scripts/site_look/cdp.mjs --mobile --net 4g). The page says
+    # "Sharpening" while detail is still coming, so nobody takes the first seconds for the final quality (the worry of 30 Oct,
+    # when the whole room was held back until everything was in; ?fullload=1 still does that).
+    pre = 'if(q.get("fullload")==="0")q.delete("fullload");' if fmt == 'lod' else 'if(!q.has("budget"))q.set("budget","%d");' % bud
     # Collision geometry overlay is opt-in: leave it off unless a visitor explicitly asks for it.
     # This avoids showing the collision volume on first load across desktop and mobile browsers.
     pre += 'if(!q.has("showcollision"))q.set("showcollision","0");'
@@ -1115,15 +1125,26 @@ def head(html, fmt, bud=4, levels=False):
              'gap:14px;pointer-events:none;color:#e0dcdd;font:14px Arial,sans-serif;text-align:center;padding:0 24px}'
              'body.namma-ready #nm-load{display:none}body:not(.namma-ready) .sse-loadingWrap{display:none}'
              'body:has(#nm-fp[style*="flex"]) #nm-load,body:has(#nm-help[style*="flex"]) #nm-load{visibility:hidden}'
+             # a picture of the room behind the spinner from the first moment (a filmed frame, blurred and dimmed), not a black screen
+             '#nm-load .p{position:absolute;inset:-48px;z-index:-1;background:#111 center/cover no-repeat;filter:blur(18px) brightness(.5)}'
+             '#nm-sharp{position:fixed;left:50%;top:calc(max(16px,env(safe-area-inset-top)) + 4px);transform:translateX(-50%);z-index:24;display:none;'
+             'align-items:center;gap:8px;height:30px;padding:0 14px;border-radius:15px;background:rgba(0,0,0,.55);color:#e0dcdd;'
+             'font:12px Arial,sans-serif;pointer-events:none;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}'
+             '#nm-sharp i{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.2);border-top-color:#e8a96b;animation:nmspin .9s linear infinite}'
              '#nm-load i{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:#e8a96b;'
              'animation:nmspin .9s linear infinite}#nm-load small{color:#aaa;font-size:12px;max-width:440px;line-height:1.5}'
              'body.namma-fail #nm-load{display:flex}body.namma-fail #nm-load i{display:none}'
              '@keyframes nmspin{to{transform:rotate(360deg)}}</style>'
              # 29 Nov, tester: "stuck on Loading the room" in a browser with no 3D graphics (no WebGL, no WebGPU adapter): the viewer
              # throws "Failed to create a graphics device" and stops; the spinner ran for 2 min. Now: say so, at once, and how to fix it.
-             '<script>(function(){var t0=Date.now(),L=null,bad=false,k=0,R=/graphics device|webgl|webgpu/i,'
+             '<script>(function(){var POSTER=%POSTER%,t0=Date.now(),L=null,bad=false,k=0,R=/graphics device|webgl|webgpu/i,'
+             # streamed tours: "Sharpening" while pieces of the model are still arriving (2.5 s without a new one = done)
+             'lodT=0,lodN=0;try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(/\\/lod\\//.test(e.name)){lodT=Date.now();lodN++;}});}).observe({type:"resource",buffered:true});}catch(e){}'
+             'var sharp=function(d){if(!lodN)return;var s=document.createElement("div");s.id="nm-sharp";s.setAttribute("role","status");s.innerHTML="<i></i>Sharpening";d.appendChild(s);s.style.display="flex";'
+             'window.nammaSharp={done:null};var j=setInterval(function(){if(Date.now()-lodT>2500){clearInterval(j);s.remove();window.nammaSharp.done=Date.now()-t0;}},300);};var k9=0,'
              'mk=function(d){L=document.createElement("div");L.id="nm-load";L.setAttribute("role","status");d.appendChild(L);'
-             'L.innerHTML="<i></i><b>Loading the room</b><small>Getting everything ready…</small>";},'
+             'L.innerHTML="<div class=p></div><i></i><b>Loading the room</b><small>Getting everything ready…</small>";'
+             'if(POSTER)L.firstChild.style.backgroundImage="url("+POSTER+")";},'
              'fail=function(){if(bad)return;bad=true;clearInterval(k);var go=function(){var d=document.body;if(!d)return setTimeout(go,100);if(!L)mk(d);'
              'L.innerHTML="<i></i><b>This browser cannot show the 3D room</b><small>3D graphics (WebGL) are switched off or not available here. '
              'Turn on hardware acceleration (Chrome or Edge: Settings, System, Use graphics acceleration), update the browser, '
@@ -1139,7 +1160,8 @@ def head(html, fmt, bud=4, levels=False):
              'var st=v&&v.state,q=new URLSearchParams(location.search);'
              'if(st&&st.hasCollisionOverlay&&q.get("showcollision")!=="0"&&!st.collisionOverlayEnabled)st.collisionOverlayEnabled=true;'
              'if(p)m.textContent=p[1]+"%";else if(s>90&&!(st&&st.loaded))m.textContent="Taking longer than usual. Check your connection and reload.";'
-             'if((st&&st.loaded)||s>120){d.classList.add("namma-ready","namma-show");clearInterval(k);}},200);})();</script>')
+             'if((st&&st.loaded)||s>120){d.classList.add("namma-ready","namma-show");clearInterval(k);window.nammaShown=Date.now()-t0;sharp(d);}},200);})();</script>')
+    cover = cover.replace('%POSTER%', json.dumps('./' + poster) if poster else 'null')
     # Stable tour URLs can leave old assets in browser cache; version all changed files on each publish.
     cache = os.urandom(6).hex()
     html = re.sub(r'href="\./index\.css(?:\?[^"]*)?"', lambda _: f'href="./index.css?v={cache}"', html, count=1)
@@ -1149,6 +1171,33 @@ def head(html, fmt, bud=4, levels=False):
     return html.replace('<head>', '<head>\n    <script>(function(){var q=new URLSearchParams(location.search);' + pre +
                         'history.replaceState(null,"",location.pathname+"?"+q.toString()+location.hash);})();</script>' +
                         cover, 1)
+
+
+def minify_js(path):
+    """The viewer script made smaller, in place (esbuild, MIT, through npx; names of object fields are kept, so the page's hooks
+    into the walk controller still work). 10 Dec: the static Space sends index.js as it is, 3.9 MB with no compression, which
+    is 3.5 s of a phone's 4G line before anything can start. Skipped when it is already small, when TOUR_MINIFY=0, or when
+    esbuild cannot run (the file is then left as it was). Returns (bytes before, bytes after) or None."""
+    if os.environ.get('TOUR_MINIFY') == '0' or not os.path.exists(path): return None
+    n0 = os.path.getsize(path); src = open(path, encoding='utf-8').read()
+    if src.count('\n') < 500: return None                                                # one long line already
+    tmp = path + '.min.js'
+    try:
+        r = subprocess.run(f'npx --yes esbuild@0.25.0 "{path}" --minify --format=esm --log-level=error --outfile="{tmp}"', shell=True, capture_output=True, text=True, timeout=300)
+        out = open(tmp, encoding='utf-8').read() if r.returncode == 0 and os.path.exists(tmp) else ''
+        ok = len(out) > 300000 and ('nammaWalk' in out) == ('nammaWalk' in src) and 'createViewer' in out
+        if ok: open(path, 'w', encoding='utf-8', newline='').write(out); print(f'viewer script: {n0 / 1e6:.2f} MB -> {len(out.encode()) / 1e6:.2f} MB', flush=True)
+        else: print('viewer script not made smaller:', (r.stderr or r.stdout or 'output looks wrong')[-200:], flush=True)
+        return (n0, os.path.getsize(path)) if ok else None
+    except Exception as e: print('viewer script not made smaller:', type(e).__name__, str(e)[:120], flush=True); return None
+    finally:
+        if os.path.exists(tmp): os.remove(tmp)
+
+
+def poster_of(tour):
+    """The picture shown blurred behind the loading spinner: poster.jpg (plan() writes it: the first frame of the walk), else the
+    first spot's photo, else none."""
+    return next((x for x in ('poster.jpg', 'thumbs/spot1.jpg') if os.path.exists(os.path.join(tour, x))), None)
 
 
 def viewer_levels(js):
@@ -1209,11 +1258,11 @@ def build(run, tour, public, st='npx --no-install splat-transform'):
     nav = navgrid(tour)                                                                    # walkable grid for routes to places
     shutil.copy(f'{public}/index.css', tour)
     js = open(f'{public}/index.js').read()
-    assert 'WALK_MIN_HORIZONTAL_RANGE = 5' in js; open(f'{tour}/index.js', 'w').write(patch_js(js))
+    assert 'WALK_MIN_HORIZONTAL_RANGE = 5' in js; open(f'{tour}/index.js', 'w').write(patch_js(js)); minify_js(f'{tour}/index.js')
     html = open(f'{public}/index.html').read(); a = html.index('id="sse-bootstrap">') + len('id="sse-bootstrap">'); c = html.index('</script>', a)
     html = (html[:a] + '\n' + json.dumps(boot) + '\n        ' + html[c:]).replace('<title>SuperSplat Viewer</title>', '<title>NAMMA 3D tour</title>')
     nsp = len(v) - int(bad.sum()); bud = max(4, int(np.ceil(nsp / 1e6)) + 1)                 # the viewer's splat budget, millions
-    html = head(html, fmt, bud, viewer_levels(js))
+    html = head(html, fmt, bud, viewer_levels(js), poster_of(tour))
     html = html.replace("createViewer({ container: document.body, settings, ...options });",
                         "window.viewer = await createViewer({ container: document.body, settings, ...options });")
     if os.path.exists(f'{tour}/overlay.json'): html = overlay(html)
