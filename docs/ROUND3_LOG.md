@@ -459,6 +459,56 @@ Research pass with licences (links in the pass's table; summary):
 - `tour publish` does not start by itself on a push to `round3/finale`; it is started by hand (`gh workflow run`).
 
 
+### 11 Dec, early: "no wow yet ... even the space agentic ai is bad" (owner), what was measured and built
+**Owner (10 Dec, late):** "i dont see any woww yet in the new copy. even the space agentic ai is bad." Then: "its not just
+about the chat ... improving the full project for the round 3", and: the model itself must stand out (latest splat methods,
+generative, no floaters, no motion blur); research and bring the world's best.
+
+**Measured first (seven real questions, old assistant, local copy):**
+| Question | What it did | Seconds |
+|---|---|---|
+| Give me a quick tour | Talked only; nobody was walked anywhere | 5.0 |
+| How wide is the window? | "cannot tell from the picture" | 7.4 |
+| What is behind me right now? | Did not look; routed to the main door | 6.2 |
+| Which switch feeds PDB-1? show me | Five failed route calls, then "Done." | 13.4 |
+| I need to get out fast | Drew a route, said "I have taken you" (it had not) | 7.0 |
+Cause of the five failures: `startRoute` returns false when the visitor is already at the place, and the assistant read that
+as "could not route" and asked again.
+
+**Built (no new model, no new key; all from parts the tour already had):**
+- `final/guide_overlay.js`, **the guided walk**: one tap ("Guided tour · 13 places · about 2 min" on the welcome card, or the
+  assistant, or `?tour=1`) walks the visitor from place to place along the A* routes, turns to each thing, shows its name and
+  note, and the device's voice reads it. The place being shown stands out (other pins fade). Back / Pause / Next / Voice /
+  Close, 44 px; any drag or key pauses it; Esc ends it. Works with the network off. On a phone the card is under the search
+  box so the stick stays free.
+- `final/agent_overlay.js`, **the assistant acts**: new tools `look_at`, `turn_view` (it turns the view and gets the new
+  picture back), `distance` (real metres, straight and on foot, with the taped scale), `open_ruler`, `start_tour`;
+  `go_to_place` now walks the visitor (glide) when they ask to be taken, and "already there" is a success. Every place in
+  its notes now carries metres and ahead / left / right / behind from the visitor. The same call is never made twice in one
+  answer. Common requests finish in ONE round trip (the sentence travels with the action). Four starter buttons; the wait
+  line says what it is doing; the tour's captions are translated once into the chosen language (one call).
+
+**Proof**
+| Question (new assistant) | What it did | Seconds |
+|---|---|---|
+| Take me to the rubber mat | Walked there (2.1 m) | 4.2 |
+| Where is the exit? | Route drawn, "behind and to your right" | 4.2 |
+| What is behind me right now? | Turned the view, answered from the new picture | 11-17 |
+| Which switch feeds PDB-1? show me | Route to it, 3.7 m | 7.4 |
+| How far is the window from the main door? | 6.1 m | 11.8 |
+| How wide is the window? | Switched the ruler on | 6.6 |
+| मुझे खिड़की तक ले चलो | Walked to the window, answered in Hindi | 6.6 |
+| Show me around / Give me a tour | Started the guided walk | 6-10 |
+- Guided walk, headless, laptop and phone size: door, light switch, plinth, incomer in 34 s; at the fourth stop the camera
+  stood 1.1-1.2 m from the thing and faced it (cosine 1.0). (Headless speech never reports its end, so stops take the
+  fallback time; on a real device they follow the voice.)
+- New copy `tour_r3guide` (second account's Space, folder `20261127-1605-b678...`; `tour_r3team` untouched). On the link:
+  feature check complete (assistant, 12 places, 2 cards, 6 spots, ruler, scale, AR page), first picture 4.7 s, guided walk
+  ran, two questions at phone size answered, no page errors.
+- `pytest tests/v3`: 150 passed, 5 skipped (new: the page has the guided walk and the nine tools). Browser tests: 44 passed.
+- **Not proven:** the voice on a real phone; the tour in another language (the translation call was not run); the guided
+  walk on a tour with steps or several rooms.
+
 ## For the owner (10 Dec, night)
 
 **For your approval**
