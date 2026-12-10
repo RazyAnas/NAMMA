@@ -164,6 +164,13 @@ test('places: pois.json entries', () => {
   assert.deepEqual(C.readPois(null), []); assert.deepEqual(C.readPois({ pois: 'x' }), []);
   assert.deepEqual(C.readPois({ pois: [{ id: 'a', name: 'ok', pos: [1, 2, 3] }, { id: 'b', name: 'bad', pos: [1, 2] }, { id: 3, name: 'bad', pos: [1, 2, 3] }, null, { id: 'c', name: 'nan', pos: [1, NaN, 3] }] }).map((x) => x.id), ['a']);
   assert.equal(C.poiWords(p), 'table furniture');
+  // a place can lead somewhere or let the visitor act: only addresses the page may open survive
+  for (const ok of ['https://pay.example/x?a=1', 'upi://pay?pa=stall@upi&am=50', 'tel:+91-22-2572', 'mailto:a@b.co', '../floor-2/index.html?at=Stairs', './x']) assert.equal(C.safeLink(ok), ok, ok);
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://plain', '//evil.example', '../a b', 'https://x"onclick', '../<s>', '', null, 'x'.repeat(600)]) assert.equal(C.safeLink(bad), '', String(bad).slice(0, 30));
+  const stairs = C.makePoi({ name: 'Stairs', pos: [1, 0, 1], link: '../floor-2/index.html?at=Stairs', linkLabel: '  Go to Floor 2  ' }, nav);
+  assert.equal(stairs.link, '../floor-2/index.html?at=Stairs'); assert.equal(C.linkText(stairs), 'Go to Floor 2'); assert.equal(C.linkKind(stairs.link), 'area');
+  assert.equal(C.makePoi({ name: 'x', pos: [1, 0, 1], link: 'javascript:alert(1)', linkLabel: 'Pay' }, nav).link, ''); assert.equal(C.linkText({ link: 'javascript:alert(1)', linkLabel: 'Pay' }), '', 'no button without a link the page may open');
+  assert.equal(C.linkText({ link: 'upi://pay?pa=a@b' }), 'Pay'); assert.equal(C.linkText({ link: 'https://x.example' }), 'Open'); assert.ok(C.poiWords(stairs).includes('go to floor 2'));
 });
 
 // ---- AI find: the page's search gives the same answers as ai_find.search (the cases were written by tests/v3/test_ai_find.py:

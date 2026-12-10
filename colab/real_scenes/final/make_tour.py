@@ -94,6 +94,10 @@ OVERLAY = """<style>
   .nm-pin span{order:-1;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.6);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
   .nm-pin.far span{display:none} .nm-pin.goal i{animation:nmpulse 1s ease-in-out infinite}
   /* help annotation menu card: anchored over its pin in the 3D view, opened by tapping the help pin */
+  #nm-act{position:fixed;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 92px);transform:translateX(-50%);z-index:13;display:none;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:18px;max-width:calc(100vw - 24px);pointer-events:auto}
+  #nm-act span{display:flex;flex-direction:column;min-width:0} #nm-act b{font:700 14px Arial,sans-serif;color:var(--nm-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+  #nm-act small{font:12px Arial,sans-serif;color:var(--nm-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw} #nm-act small:empty{display:none}
+  #nm-act .nm-pill{height:40px;padding:0 18px;font-size:14px;white-space:nowrap} #nm-actgo,#nm-rlink{background:var(--nm-acc);color:#1a1208;font-weight:700} #nm-actgo:hover,#nm-rlink:hover{background:#f2bd88;color:#1a1208}
   #nm-hcard{position:fixed;left:0;top:0;z-index:12;display:none;flex-direction:column;gap:6px;width:min(300px,86vw);max-height:46vh;padding:12px 14px;pointer-events:auto;transform:translate(-9999px,0)}
   #nm-hcard h2{margin:0;padding-right:22px;font:700 15px Arial,sans-serif;color:var(--nm-text)}
   #nm-hcard .bd{margin:0;overflow:auto;font:13px/1.45 Arial,sans-serif;color:var(--nm-text);white-space:pre-wrap;-webkit-user-select:text;user-select:text}
@@ -134,6 +138,7 @@ OVERLAY = """<style>
     #nm-hits{position:absolute;top:100%;left:0;right:0;margin:6px 0 0;flex-direction:column;max-height:45vh}
     /* phones: the route bar goes up too, under the floor plan and the search box: at the bottom it covered the joystick
        (measured 29 Nov at 375 x 812: route bar y 630-678, joystick y 620-724) */
+    #nm-act{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none} #nm-act span{flex:1} #nm-act b,#nm-act small{max-width:none}
     #nm-route{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none} #nm-route>span:nth-child(2){flex:1} #nm-route b{max-width:none}
     #nm-admin{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 170px);max-height:44vh}}
 </style>
@@ -149,10 +154,11 @@ OVERLAY = """<style>
 <div class="nm-ui">
 <div id="nm-pins"></div>
 <div id="nm-route" class="nm-panel"><span class="arr" id="nm-rarr"><svg viewBox="0 0 24 24"><path d="M12 3l7 9h-4.5v9h-5v-9H5z"/></svg></span><span><b id="nm-rname"></b><small id="nm-rdist"></small></span>
-  <button class="nm-pill" id="nm-rsf" style="display:none" title="Routes without steps or steep ramps" aria-pressed="false">Avoid steps</button><button class="nm-pill" id="nm-rgo" style="display:none">Take me there</button><button class="nm-pill" id="nm-rview" style="display:none">View</button><button class="nm-btn" id="nm-rx" title="Stop the route"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
+  <button class="nm-pill" id="nm-rsf" style="display:none" title="Routes without steps or steep ramps" aria-pressed="false">Avoid steps</button><button class="nm-pill" id="nm-rgo" style="display:none">Take me there</button><button class="nm-pill on" id="nm-rlink" style="display:none"></button><button class="nm-pill" id="nm-rview" style="display:none">View</button><button class="nm-btn" id="nm-rx" title="Stop the route"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
 <div id="nm-toast" class="nm-panel" role="status"></div>
 <div id="nm-find"><div id="nm-hits"></div><input id="nm-q" type="search" placeholder="Search the room: sofa, lamp, bag ..." autocomplete="off"></div>
 <div id="nm-card" class="nm-panel"></div>
+<div id="nm-act" class="nm-panel" role="dialog" aria-label="At this place"><span><b></b><small></small></span><button class="nm-pill on" id="nm-actgo"></button><button class="nm-btn" id="nm-actx" title="Close"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
 <div id="nm-hcard" class="nm-panel"><button class="nm-btn x" id="nm-hcx" title="Close"><svg width="20" height="20" viewBox="0 0 24 24"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button><h2></h2><div class="bd"></div></div>
 <div id="nm-plan" class="nm-panel"><div class="wrap" id="nm-mini"></div><div class="bar"><span>Floor plan</span><span class="nm-group">
   <button class="nm-btn" id="nm-adminbtn" title="Admin: places and collision"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M3 17.2V21h3.8L17.8 9.9l-3.7-3.7L3 17.2zM20.7 7a1 1 0 000-1.4l-2.3-2.3a1 1 0 00-1.4 0l-1.8 1.8 3.7 3.7L20.7 7z"/></svg></button>

@@ -211,12 +211,24 @@ export function matchWords(what, words) { const q = String(what || '').toLowerCa
 // ---- places ------------------------------------------------------------------------------------------------------------------
 export const CATEGORIES = ['place', 'room', 'exit', 'washroom', 'kitchen', 'furniture', 'appliance', 'safety', 'help', 'other'];
 const r3 = (v) => Math.round(v * 1000) / 1000;
+// A link a place may carry (10 Dec). To another area of the venue: the stairs to Floor 2, a door to the next hall (a relative
+// address of that area's tour, so a venue of several floors or halls is several tours joined at their doors and stairs). Or
+// to act on the place: pay at a stall, book a room, call the desk (https, upi, tel, mailto). Anything else, a script address
+// above all, is dropped: pois.json can be edited by whoever holds the Space, and the page opens what it says.
+export function safeLink(s) { s = String(s == null ? '' : s).trim(); if (!s || s.length > 500 || /[\s<>"'`\\]/.test(s)) return '';
+  if (/^https:\/\/[\w-]/i.test(s) || /^upi:\/\/pay\?/i.test(s) || /^tel:\+?[\d-]{3,}$/i.test(s) || /^mailto:[^@:]+@[\w.-]+$/i.test(s)) return s;
+  return /^\.\.?\/[\w\-./?=&%#~]*$/.test(s) ? s : ''; }
+export const linkKind = (l) => (!l ? '' : /^\.\.?\//.test(l) ? 'area' : /^upi:/i.test(l) ? 'pay' : /^tel:/i.test(l) ? 'call' : /^mailto:/i.test(l) ? 'mail' : 'web');
+// the words on its button: the admin's own, else by what the link does
+export const linkText = (p) => { const l = safeLink(p && p.link); if (!l) return ''; const t = String(p.linkLabel || '').trim().slice(0, 24);
+  return t || { area: 'Go there', pay: 'Pay', call: 'Call', mail: 'Email', web: 'Open' }[linkKind(l)]; };
 // a place as pois.json stores it. approach = the walkable spot beside it a route ends at (null: none within 3 m, or no grid).
 export function makePoi(p, nav, now = Date.now()) { const pos = [r3(p.pos[0]), r3(p.pos[1]), r3(p.pos[2])]; let approach = null;
   if (nav) { const s = snap(nav, pos[0], pos[2], 3); if (s) approach = centre(nav, s.ix, s.iz).map(r3); }
   return { id: p.id || 'p' + now.toString(36) + Math.random().toString(36).slice(2, 6), name: String(p.name || 'Place').slice(0, 80),
     category: CATEGORIES.includes(p.category) ? p.category : 'place', note: String(p.note || '').slice(0, 400), pos, approach, cell: cellKey(pos),
     source: p.source === 'ai' ? 'ai' : 'admin', confidence: p.source === 'ai' ? Math.max(0, Math.min(1, +p.confidence || 0)) : 1,
+    link: safeLink(p.link), linkLabel: String(p.linkLabel || '').trim().slice(0, 24),          // what can be done there, or where it leads (safeLink)
     card: String(p.card || '').slice(0, 1500),                                       // help annotations: the menu-card body text (category 'help')
     thumb: p.thumb || null, created: p.created || new Date(now).toISOString() }; }
 // a pois.json read from anywhere: bad entries dropped, never a throw (a broken file must not break the tour)
@@ -225,7 +237,7 @@ export function readPois(j) { const l = j && Array.isArray(j.pois) ? j.pois : []
 // `removed`: ids the admin deleted, so a later publish of the tour does not bring a place the AI find made back (tour_publish.merge_pois)
 export const poisFile = (pois, now = Date.now(), removed = []) => ({ version: 1, frame: 'room-metres', updated: new Date(now).toISOString(), pois, removed });
 // search words of a place, as the object layer's `words`
-export const poiWords = (p) => [p.name, p.category, p.note].filter(Boolean).join(' ').toLowerCase();
+export const poiWords = (p) => [p.name, p.category, p.note, p.linkLabel].filter(Boolean).join(' ').toLowerCase();
 
 // ---- AI find: the region index (ai_find.py region_index: every SAM mask of every frame as a CLIP embedding + its place in the
 // room) and the instant search over it. ai_find.search is the reference; tests/browser/poi_e2e.mjs checks both give the same.

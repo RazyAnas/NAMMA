@@ -59,6 +59,19 @@ function placePins() { pinEl.forEach((b, id) => { const p = byId(id); const s = 
     b.classList.toggle('far', s[2] > 9 && !isGoal && sel !== id); b.style.opacity = isGoal ? 1 : Math.max(0.45, Math.min(1, 1.25 - s[2] / 20));
     b.style.transform = `translate(${Math.round(s[0] - b.offsetWidth / 2)}px,${Math.round(s[1] - b.offsetHeight)}px)`; }); }
 
+// ---- what can be done at a place, or where it leads (poi.link, core.safeLink; 10 Dec) ----
+// One bar with one button, shown on arrival; the same button sits in the route bar, so nobody has to walk first. A link to
+// another area of the venue (the stairs to Floor 2, the door to the next hall) opens in this tab: the visitor moves on, and
+// that tour's ?at=<place> puts them beside its end of the stairs. Pay / book / call open outside; the tour stays as it was.
+const act = $('nm-act'), actGo = $('nm-actgo'), rlink = $('nm-rlink'); let actP = null;
+function openLink(p) { const l = safeLink(p && p.link), k = linkKind(l); if (!l) return false;
+  if (k === 'web') window.open(l, '_blank', 'noopener'); else location.href = l; return true; }
+function showAct(p) { const t = linkText(p); if (!act || !t) return; actP = p; act.querySelector('b').textContent = p.name; act.querySelector('small').textContent = 'You are here' + (p.note ? ' · ' + String(p.note).slice(0, 80) : '');
+  actGo.textContent = t + (linkKind(safeLink(p.link)) === 'area' ? ' →' : ''); act.style.display = 'flex'; }
+function hideAct() { actP = null; if (act) act.style.display = 'none'; }
+if (act) { actGo.onclick = (e) => { e.stopPropagation(); if (actP) openLink(actP); }; $('nm-actx').onclick = (e) => { e.stopPropagation(); hideAct(); }; }
+if (rlink) rlink.onclick = (e) => { e.stopPropagation(); if (goal) openLink(goal); };
+
 // ---- help annotation cards: a menu card anchored over its help pin (category 'help'), opened by tapping the pin ----
 const hcard = $('nm-hcard'), hcTitle = hcard && hcard.querySelector('h2'), hcBody = hcard && hcard.querySelector('.bd'); let cardId = null;
 function openCard(p) { if (!p || !hcard) return; cardId = p.id; hcTitle.textContent = p.name; hcBody.textContent = (p.card || p.note || '').trim() || 'No help text yet.'; hcard.style.display = 'flex'; positionCard(); }
@@ -99,6 +112,7 @@ const ARRIVE = 1.0, BAND = 0.55;                                                
 //                                                                         // metres from the end point
 function stopRoute(silent) { stopAuto(); if (!silent) stopGlide(); goal = null; R = null; bar.style.display = 'none'; [ribH, chH, ribV, chV].forEach((x) => x.setAttribute('d', '')); behind.style.display = 'none'; plans.forEach((pl) => pl.line.setAttribute('points', '')); drawDots(); if (!silent && fp.style.display === 'flex' && mode === '3d') draw3d(); }
 function startRoute(t) { arrived = null; goal = t; R = null; lastPlan = 0; lastAt = null; rname.textContent = t.name; rdist.textContent = ''; rview.style.display = t.view != null ? '' : 'none';
+  hideAct(); if (rlink) { const lt = linkText(t); rlink.textContent = lt; rlink.style.display = lt ? '' : 'none'; }
   bar.style.display = 'flex'; drawDots(); if (!tick(true)) return false;
   const v = window.viewer, st = v && v.state;
   if (st && st.cameraMode === 'anim' && !obstacles.length) { try { ownWalk = Date.now(); st.cameraMode = 'walk'; } catch (e) {} }
@@ -121,7 +135,7 @@ function tick(force) { if (!goal) return false; const c = camState(); if (!c) re
   rarr.style.transform = `rotate(${(Math.atan2(nx[2] - c.z, nx[0] - c.x) - Math.atan2(c.fz, c.fx)) * 180 / Math.PI}deg)`;
   let level = true; if (nav && nav.floor && R && R.pts && window.viewer && window.viewer.state.cameraMode === 'walk') { const w = window.nammaWalk, eh = w ? (w.eyeHeight || 1.3) + (w.hoverHeight || 0.2) : 1.5;
     level = Math.abs(c.y - eh - R.pts[R.pts.length - 1][1]) < 1.2; }                                              // standing a floor above or below it is not there
-  if (d <= ARRIVE && len <= ARRIVE + 1.5 && level) { const t = goal; stopRoute(true); arrived = t; toast(`You have reached your destination: ${t.name}`, true, 6000); setTimeout(() => { if (arrived === t) arrived = null; }, 6000);
+  if (d <= ARRIVE && len <= ARRIVE + 1.5 && level) { const t = goal; stopRoute(true); arrived = t; if (linkText(t)) showAct(t); else toast(`You have reached your destination: ${t.name}`, true, 6000);   // a place with a link: its own bar says so, with the button setTimeout(() => { if (arrived === t) arrived = null; }, 6000);
     api.onArrive.forEach((fn) => { try { fn(t); } catch (er) {} }); return false; }
   return true; }
 setInterval(() => { try { if (goal) tick(false); } catch (e) { console.warn(e); } }, 200);
@@ -355,6 +369,17 @@ if (pois.length || admin || aiMeta || nav || spotHits.length) searchOn();
 function addPoi(p, quiet) { const poi = makePoi(p, nav); const old = byId(poi.id); if (old) { index.remove(old.id); pois[pois.indexOf(old)] = poi; } else pois.push(poi);
   index.insert({ id: poi.id, pos: poi.pos, poi }); removed = removed.filter((x) => x !== poi.id); if (admin) { dirty = true; keep(); } searchOn(); if (!quiet) changed(); return poi; }
 function removePoi(id) { const p = byId(id); if (!p) return false; index.remove(id); pois.splice(pois.indexOf(p), 1); if (!removed.includes(id)) removed.push(id); if (goal && goal.id === id) stopRoute(); if (admin) { dirty = true; keep(); } changed(); return true; }
+// ---- arriving from another area of the venue: ?at=<place id, or its name> puts the visitor beside that place, in walk mode,
+// with their back to it (they have just come out of those stairs / that door) ----
+{ const at = qs.get('at'), p = at ? (byId(at) || pois.find((x) => x.name.toLowerCase() === at.toLowerCase())) : null;
+  if (p) { let n = 0; const k = setInterval(() => { const v = window.viewer, st = v && v.state, w = window.nammaWalk; if (++n > 600) return clearInterval(k);
+      if (!document.body.classList.contains('namma-show') || !st || !w || !w._position) return;
+      if (st.cameraMode !== 'walk') { try { ownWalk = Date.now(); st.cameraMode = 'walk'; } catch (e) {} return; }
+      clearInterval(k); setTimeout(() => { try { const e = ends(p), s = nav ? snap(nav, e[0], e[1], 1) : null;
+        w._position.x = e[0]; w._position.z = e[1]; if (s && nav.floor) w._position.y = feet(s.ix, s.iz) + (w.eyeHeight || 1.3) + (w.hoverHeight || 0.2) + 0.05;
+        if (w._velocity) { w._velocity.x = 0; w._velocity.z = 0; }
+        const dx = e[0] - p.pos[0], dz = e[1] - p.pos[2]; if (w._targetAngles && Math.hypot(dx, dz) > 0.05) w._targetAngles.y = Math.atan2(-dx, -dz) * 180 / Math.PI;
+        window.nammaAt = p.id; toast(`You are at ${p.name}`, true, 3500); } catch (er) { console.warn(er); } }, 700); }, 200); } }
 const api = window.nammaPoi = { version: 1, admin, onArrive: [],
   list: () => pois.slice(), get: byId, nav: () => nav, index,
   aiFind, lastAi: null, add: (p) => addPoi(p),                                                                    // {name, pos [x, y, z], category?, note?, thumb?}
@@ -379,6 +404,8 @@ if (admin) {
     <div class="sec" id="nm-aform" style="display:none"><label>Name<input id="nm-aname" maxlength="80"></label>
       <label>Kind<select id="nm-acat">${CATEGORIES.map((c) => `<option value="${c}">${c.charAt(0).toUpperCase() + c.slice(1)}</option>`).join('')}</select></label>
       <label>Note<textarea id="nm-anote" maxlength="400"></textarea></label>
+      <label>Link (optional): another area's tour, or pay / book / call<input id="nm-alink" maxlength="500" placeholder="../floor-2/index.html?at=Stairs or https://..."></label>
+      <label id="nm-alinkll" style="display:none">Words on its button<input id="nm-alinkl" maxlength="24" placeholder="Go to Floor 2"></label>
       <label id="nm-acardl" style="display:none">Help card text (shown when a visitor taps this help point)<textarea id="nm-acard" maxlength="1500" placeholder="What this point explains ..."></textarea></label>
       <div class="r"><button class="nm-pill" id="nm-amove">Move</button><button class="nm-pill" id="nm-atest">Route</button><button class="nm-pill" id="nm-adel">Delete</button></div></div>
     <div class="sec"><b style="color:var(--nm-light)">Collision</b>
@@ -391,7 +418,8 @@ if (admin) {
       <label>Space<input id="nm-aspace" placeholder="owner/namma-tour"></label>
       <div class="st" id="nm-ast"></div></div>`;
   document.querySelector('.nm-ui').appendChild(d);
-  const st = $('nm-ast'), say = (s) => { st.textContent = s; }, form = $('nm-aform'), nameI = $('nm-aname'), catI = $('nm-acat'), noteI = $('nm-anote'), cardI = $('nm-acard'), cardL = $('nm-acardl');
+  const st = $('nm-ast'), say = (s) => { st.textContent = s; }, form = $('nm-aform'), nameI = $('nm-aname'), catI = $('nm-acat'), noteI = $('nm-anote'), cardI = $('nm-acard'), cardL = $('nm-acardl'), linkI = $('nm-alink'), linkLI = $('nm-alinkl'), linkLL = $('nm-alinkll');
+  const showLink = () => { const v = linkI.value.trim(), ok = !!safeLink(v); linkLL.style.display = ok ? '' : 'none'; linkI.style.borderColor = v && !ok ? '#e06c5a' : ''; linkI.title = v && !ok ? 'Not a link the tour will open: use https://, upi://pay?, tel:, mailto: or ../another-tour/' : ''; };
   const showCard = (cat) => { cardL.style.display = cat === 'help' ? '' : 'none'; const tb = $('nm-atest'); if (tb) tb.textContent = cat === 'help' ? 'Preview' : 'Route'; };
   d.querySelectorAll('input,select,textarea').forEach((x) => ['keydown', 'keyup', 'keypress'].forEach((t) => x.addEventListener(t, (e) => e.stopPropagation())));   // typing must not walk
   ['pointerdown', 'pointerup', 'click', 'wheel'].forEach((t) => d.addEventListener(t, (e) => e.stopPropagation()));
@@ -427,8 +455,8 @@ if (admin) {
   const centre2 = () => { const c = view(); if (!c) return; const r = c.getBoundingClientRect(); dropAt(r.width / 2, r.height / 2); };
   $('nm-atap').onclick = () => setPlacing(!(placing && !moving)); $('nm-actr').onclick = centre2;
   addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return; if (e.code === 'KeyP') centre2(); else if (e.key === 'Escape' && placing) setPlacing(false); });
-  const save = () => { const p = byId(sel); if (!p) return; const n = { ...p, name: nameI.value.trim() || 'Place', category: catI.value, note: noteI.value.trim(), card: cardI.value.trim() }; addPoi(n, true); changed(); mark(); };
-  nameI.oninput = save; catI.onchange = () => { showCard(catI.value); save(); }; noteI.oninput = save; cardI.oninput = save;
+  const save = () => { const p = byId(sel); if (!p) return; const n = { ...p, name: nameI.value.trim() || 'Place', category: catI.value, note: noteI.value.trim(), card: cardI.value.trim(), link: linkI.value.trim(), linkLabel: linkLI.value.trim() }; showLink(); addPoi(n, true); changed(); mark(); };
+  nameI.oninput = save; catI.onchange = () => { showCard(catI.value); save(); }; noteI.oninput = save; cardI.oninput = save; linkI.oninput = save; linkLI.oninput = save;
   $('nm-amove').onclick = () => { if (sel) setPlacing(!(placing && moving), sel); };
   $('nm-atest').onclick = () => { const p = byId(sel); if (!p) return; if (p.category === 'help') openCard(p); else routeTo(sel); };
   $('nm-adel').onclick = () => { const p = byId(sel); if (p && confirm(`Delete "${p.name}"?`)) { removePoi(p.id); sel = null; form.style.display = 'none'; mark(); say('Deleted.'); } };
@@ -456,7 +484,7 @@ if (admin) {
   panel = { list() { const L = $('nm-alist'); L.textContent = ''; pois.forEach((p) => { const b = document.createElement('button'); b.className = p.id === sel ? 'on' : '';
         b.innerHTML = `<span>${esc(p.name)}</span><small>${esc(p.category)}${p.source === 'ai' ? ' · AI' : ''}${nav && !p.approach ? ' · no route' : ''}</small>`; b.onclick = () => panel.edit(p.id); L.appendChild(b); });
       if (!pois.length) L.innerHTML = '<div class="st">No places yet. Tap to place the first one.</div>'; mark(); },
-    edit(id) { const p = byId(id); if (!p) return; sel = id; form.style.display = 'flex'; if (document.activeElement !== nameI) nameI.value = p.name; catI.value = p.category; if (document.activeElement !== noteI) noteI.value = p.note; if (document.activeElement !== cardI) cardI.value = p.card || ''; showCard(p.category); panel.list(); } };
+    edit(id) { const p = byId(id); if (!p) return; sel = id; form.style.display = 'flex'; if (document.activeElement !== nameI) nameI.value = p.name; catI.value = p.category; if (document.activeElement !== noteI) noteI.value = p.note; if (document.activeElement !== cardI) cardI.value = p.card || ''; if (document.activeElement !== linkI) linkI.value = p.link || ''; if (document.activeElement !== linkLI) linkLI.value = p.linkLabel || ''; showLink(); showCard(p.category); panel.list(); } };
   // save. 1) straight to the live tour: one commit of pois.json to the Space through the Hub API (@huggingface/hub in the page,
   //    the way v3/collision_editor.html applies collision edits), signed in with Hugging Face or with a pasted write token;
   // 2) always possible: download pois.json (see the note it shows).
