@@ -199,3 +199,37 @@ test('progress on the route: next turn, metres left, off the route, turn around,
   p = A.progress(R, s, T, [3, -7.5]); assert.ok(!p.arrived && near(p.left, 1.5, 1e-9));
   const one = A.progress([[1, 0, 1]], [0], [], [1.3, 1]); assert.ok(one.arrived && near(one.left, 0.3, 1e-9), 'a route of one point: already there');
 });
+
+test('a corner cut on the slant is one turn, counted from its first bend to its last', () => {
+  // the route the tour's own planner gives round two corners of a 2 m wide corridor (made-up hall, 10 cm grid)
+  const R = fineOf([[-0.45, 0, 0.05], [9.45, 0, 0.45], [10.35, 0, 1.45], [10.35, 0, 7.35], [10.95, 0, 7.95], [18.15, 0, 8.05]]), s = lenS(R), T = A.turns(R, s);
+  assert.deepEqual(T.map(t => t.dir), ['right', 'left'], JSON.stringify(T));
+  assert.ok(near(T[0].at, 9.91, 0.05) && near(T[0].end - T[0].at, 1.35, 0.05) && near(T[0].deg, 88, 3) && near(T[1].deg, 89, 3), JSON.stringify(T));
+  const mid = A.progress(R, s, T, [9.9, 0.95]); assert.deepEqual([mid.next.dir, mid.next.in, mid.next.k], ['right', 0, 0], 'half way through the cut it is still this turn, not the next');
+  assert.deepEqual(A.turns(R, s, { join: 0 }).map(t => t.dir), ['right', 'right', 'left'], 'unjoined, the two bends 1.35 m apart are two turns (the two 0.85 m apart already ran together)');
+});
+
+test('a walk along a route: the cues come once each and in order, the metres left only fall, a detour is seen and re-planned', () => {
+  const R = fineOf([[-0.45, 0, 0.05], [9.45, 0, 0.45], [10.35, 0, 1.45], [10.35, 0, 7.35], [10.95, 0, 7.95], [18.15, 0, 8.05]]), s = lenS(R), T = A.turns(R, s), end = s[s.length - 1];
+  // the page's own cue rule (ar_page.html step): "in N m" once inside 5 m, the turn itself once inside 1.5 m
+  const walkIt = (fine, s, T, pts) => { const cues = [], said = new Set(); let lastLeft = Infinity, worst = 0, off = 0, arrivedAt = null;
+    for (const here of pts) { const p = A.progress(fine, s, T, here); if (p.offRoute) off++; if (p.arrived) { arrivedAt = here; cues.push('arrive'); break; }
+      worst = Math.max(worst, p.left - lastLeft); lastLeft = p.left; const nx = p.next;
+      if (nx.dir === 'left' || nx.dir === 'right') { const soon = nx.in <= 1.5;
+        if (soon && !said.has(nx.k + 'now')) { said.add(nx.k + 'now'); said.add(nx.k + 'pre'); cues.push(nx.dir); }
+        else if (!soon && nx.in <= 5 && !said.has(nx.k + 'pre')) { said.add(nx.k + 'pre'); cues.push('soon ' + nx.dir); } } }
+    return { cues, worst, off, arrivedAt }; };
+  // a person: 20 cm steps, swaying 10 cm about the line, 3 cm of tracking noise
+  const pts = []; for (let d = 0; d <= end; d += 0.2) { let i = 1; while (i < s.length - 1 && s[i] < d) i++; const k = (d - s[i - 1]) / ((s[i] - s[i - 1]) || 1), a = R[i - 1], b = R[i], tx = b[0] - a[0], tz = b[2] - a[2], l = Math.hypot(tx, tz) || 1, sway = 0.1 * Math.sin(d * 2.2);
+    pts.push([a[0] + k * tx + sway * tz / l + 0.03 * gauss(), a[2] + k * tz - sway * tx / l + 0.03 * gauss()]); }
+  const w = walkIt(R, s, T, pts);
+  assert.deepEqual(w.cues, ['soon right', 'right', 'soon left', 'left', 'arrive'], JSON.stringify(w.cues));
+  assert.ok(w.worst < 0.15, 'metres left never jump back up by more than the noise: ' + w.worst.toFixed(2)); assert.equal(w.off, 0, 'never called off the route');
+  assert.ok(Math.hypot(w.arrivedAt[0] - 18.15, w.arrivedAt[1] - 8.05) <= 0.8 + 0.15, 'arrival is called within reach of the end, not before');
+  // a detour: 4 m along, the walker goes 2 m to the side; the page then plans again from where they are
+  const side = A.progress(R, s, T, [4, 0.23 - 2]); assert.ok(side.offRoute && side.off > 1.5);
+  const R2 = fineOf([[4, 0, -1.77], [9.45, 0, 0.45], [10.35, 0, 1.45], [10.35, 0, 7.35], [10.95, 0, 7.95], [18.15, 0, 8.05]]), s2 = lenS(R2), T2 = A.turns(R2, s2), again = A.progress(R2, s2, T2, [4, -1.77]);
+  assert.ok(!again.offRoute && near(again.d, 0, 1e-9) && again.next.dir === 'right' && near(again.left, s2[s2.length - 1], 1e-9), 'the new route starts under the walker');
+  assert.deepEqual(T2.map(t => t.dir), ['right', 'left'], 'a 20 degree bend where the detour joins is not announced');
+});
+

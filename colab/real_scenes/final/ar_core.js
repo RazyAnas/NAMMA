@@ -182,18 +182,22 @@ export function anchorPairs(wj, saved, places = []) { const out = [], sep = (a, 
 // fine = the route's points every ~0.25 m ([x, y, z]), s = the distance along it at each (poi_core ribbon().s).
 const arAlong = (fine, s, d) => { const n = fine.length; d = Math.max(0, Math.min(s[n - 1], d)); let i = 1; while (i < n - 1 && s[i] < d) i++;
   const k = (d - s[i - 1]) / (s[i] - s[i - 1] || 1); return [fine[i - 1][0] + (fine[i][0] - fine[i - 1][0]) * k, fine[i - 1][2] + (fine[i][2] - fine[i - 1][2]) * k]; };
-// Where the route turns: [{at: metres along, dir: 'left' | 'right', deg}]. The heading over the `w` metres before a point
+// Where the route turns: [{at: metres along, end: where its last bend is, dir: 'left' | 'right', deg}]. The heading over the `w` metres before a point
 // against the `w` metres after it; a bend of 30 deg or more counts, and a bend spread over several points is one turn.
+// Bends the same way within 2 m of each other (o.join) are one turn too, counted from the first.
 // Left and right as the walker sees them (y up, so left of the heading (tx, tz) is (tz, -tx)).
 export function turns(fine, s, o = {}) { const w = o.w ?? 0.75, minDeg = o.min ?? 30, out = [], n = fine.length; if (n < 3) return out; const end = s[n - 1]; let cur = null;
-  for (let i = 1; i < n - 1; i++) { const d = s[i]; if (d < 0.2 || d > end - 0.2) continue; const p = arAlong(fine, s, d - w), q = [fine[i][0], fine[i][2]], r = arAlong(fine, s, d + w);
-    const ax = q[0] - p[0], az = q[1] - p[1], bx = r[0] - q[0], bz = r[1] - q[1]; if (Math.hypot(ax, az) < 1e-6 || Math.hypot(bx, bz) < 1e-6) continue;
-    const deg = Math.atan2(bx * az - bz * ax, ax * bx + az * bz) * 180 / Math.PI;               // + = to the left
-    if (Math.abs(deg) < minDeg) { if (cur && d - cur.last > w) { out.push(cur.best); cur = null; } continue; }
+  const bend = (p, q, r, u) => { const ax = q[0] - p[0], az = q[1] - p[1], bx = u[0] - r[0], bz = u[1] - r[1]; return Math.hypot(ax, az) < 1e-6 || Math.hypot(bx, bz) < 1e-6 ? null : Math.atan2(bx * az - bz * ax, ax * bx + az * bz) * 180 / Math.PI; };   // + = to the left
+  const shut = () => { if (cur) out.push({ at: cur.best.at, end: cur.best.at, a: cur.from, b: cur.last, dir: cur.best.dir }); cur = null; };
+  for (let i = 1; i < n - 1; i++) { const d = s[i]; if (d < 0.2 || d > end - 0.2) continue; const q = [fine[i][0], fine[i][2]], deg = bend(arAlong(fine, s, d - w), q, q, arAlong(fine, s, d + w)); if (deg == null) continue;
+    if (Math.abs(deg) < minDeg) { if (cur && d - cur.last > w) shut(); continue; }
     const t = { at: d, dir: deg > 0 ? 'left' : 'right', deg: Math.abs(deg) };
-    if (cur && cur.best.dir !== t.dir) { out.push(cur.best); cur = null; }
-    if (!cur) cur = { best: t, last: d }; else { cur.last = d; if (t.deg > cur.best.deg) cur.best = t; } }
-  if (cur) out.push(cur.best); return out.map(t => ({ at: t.at, dir: t.dir, deg: Math.round(t.deg) })); }
+    if (cur && cur.best.dir !== t.dir) shut();
+    if (!cur) cur = { best: t, from: d, last: d }; else { cur.last = d; if (t.deg > cur.best.deg) cur.best = t; } }
+  shut(); const one = [];                                                                       // a corner cut on the slant is two bends the same way, a step or two apart: one turn to the walker
+  for (const t of out) { const l = one[one.length - 1]; if (l && l.dir === t.dir && t.at - l.end <= (o.join ?? 2)) { l.end = t.at; l.b = t.b; } else one.push(t); }
+  // how far it turns in all: the heading just before its first bend against the heading just after its last
+  return one.map(t => ({ at: t.at, end: t.end, dir: t.dir, deg: Math.round(Math.abs(bend(arAlong(fine, s, t.a - w), arAlong(fine, s, t.a), arAlong(fine, s, t.b), arAlong(fine, s, t.b + w)) ?? 0)) })); }
 // Where the walker is on the route. here = [x, z] (tour); T = turns(fine, s); o.face = the way the phone looks [x, z] (to say
 // "turn around" when the route leads off behind the walker), o.off = how far from the route counts as off it (1.5 m), o.arrive
 // = how near the end counts as there (0.8 m). Returns {d: metres along, off: metres from the route, left: metres to go, next:
@@ -203,7 +207,7 @@ export function progress(fine, s, T, here, o = {}) { const n = fine.length, end 
   let best = Infinity, d = 0, hx = 0, hz = 0;
   for (let i = 1; i < n; i++) { const a = fine[i - 1], b = fine[i], dx = b[0] - a[0], dz = b[2] - a[2], l2 = dx * dx + dz * dz || 1e-9, k = Math.max(0, Math.min(1, ((here[0] - a[0]) * dx + (here[1] - a[2]) * dz) / l2));
     const e = Math.hypot(here[0] - a[0] - k * dx, here[1] - a[2] - k * dz); if (e < best - 1e-9) { best = e; d = s[i - 1] + k * (s[i] - s[i - 1]); hx = dx; hz = dz; } }
-  const left = end - d, arrived = left <= (o.arrive ?? 0.8) && best <= (o.off ?? 1.5), k = T.findIndex(t => t.at > d - 0.4); let next;
+  const left = end - d, arrived = left <= (o.arrive ?? 0.8) && best <= (o.off ?? 1.5), k = T.findIndex(t => (t.end ?? t.at) > d - 0.4); let next;
   if (arrived) next = { dir: 'arrive', in: 0, k: -1 };
   else if (o.face && (o.face[0] * hx + o.face[1] * hz) / ((Math.hypot(o.face[0], o.face[1]) || 1) * (Math.hypot(hx, hz) || 1)) < -0.5 && (k < 0 || T[k].at - d > 1)) next = { dir: 'back', in: 0, k: -1 };
   else if (k >= 0) next = { dir: T[k].dir, in: Math.max(0, T[k].at - d), k };

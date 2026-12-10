@@ -14,9 +14,13 @@
      Options in the link: ?to=<place id or name>  ?lang=hi  ?check=1 (accuracy readout: mark a third known point, error in cm,
      lock time)  ?operator=1 (save anchor points: works on a laptop too)  ?server=<address>#k=<key> (the older picture server,
      scripts/ar/serve_ar.py; off unless asked for; its join is offered as a button, never taken by itself).
+     ?demo=1 shows the guidance screen anywhere, for a pitch away from the scanned place: no lock, a made-up walk along the
+     route at walking pace, over the phone's camera (AR on Android, the plain camera elsewhere), under a fixed label "Demo: not
+     your real position". It is its own start and its own tick (demoBegin, demoTick); the real flow never touches it.
      The shape lock (ar_geo.js) is no longer used: it matched a different room on the owner's phone. Its text is still pasted
      into the tag below only because tests/v3/test_ar_check.py asks for it; nothing reads it.
-     Written 10 Dec and run only in a desktop browser with a made-up AR session (tests/browser/ar_sim.mjs): NOT yet on a phone. -->
+     Written 10 Dec and run only in a desktop browser (headless Chrome: the demo mode, and the real flow inside an emulated AR
+     session, tests/browser/ar_sim.mjs): NOT yet on a phone. -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>NAMMA AR guide</title>
 <style>
   :root{--nm-text:#e0dcdd;--nm-light:#fff;--nm-dark:#aaa;--nm-acc:#e8a96b;--nm-wall:#f1e9d8;--nm-panel:rgba(0,0,0,.5);--nm-line:rgba(255,255,255,.08)}
@@ -61,12 +65,15 @@
   #list{bottom:calc(90px + env(safe-area-inset-bottom));max-height:56vh;overflow-y:auto;z-index:4} #list .row{background:rgba(255,255,255,.06)}
   #chk{top:calc(92px + env(safe-area-inset-top));padding:10px 12px;gap:6px;font-size:13px} #hud.check #chk{display:flex} #chkBig{font-size:30px;font-weight:700;color:var(--nm-light);line-height:1.1}
   #chkPts{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px} #chkPts button{flex:none;min-height:40px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;white-space:nowrap} #chkPts button.on{background:#7fc8ff;color:#111}
+  #demoTag{display:none;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));padding:7px 10px;text-align:center;font-weight:700;font-size:14px;color:#111;background:#ffd9a8;border-radius:10px} #hud.demo #demoTag{display:block}
+  #hud.demo #chip{top:calc(52px + env(safe-area-inset-top))} #hud.demo #fixp{display:none} #demo0{display:none;padding:10px 14px;border-radius:12px;background:#ffd9a8;color:#111!important;font-weight:700}
+  #cam,#flat{position:fixed;inset:0;width:100%;height:100%;object-fit:cover} #cam{background:linear-gradient(#39424d,#1b1e23 55%,#2a2622)}
   #chkLog{max-height:74px;overflow-y:auto;margin:0;font-size:11px} #chk .two{display:flex;gap:6px} #chk .two button{flex:1;min-height:40px;border-radius:10px;background:rgba(255,255,255,.1);color:#fff}
 </style></head><body>
 <div id="app"><h1>NAMMA · <span id="t-h1">AR guide</span></h1>
   <div id="noar" class="panel"><b id="t-noar"></b><p id="t-noarsub"></p><a id="tour" class="btn" href="./index.html"></a></div>
   <div id="s-load" class="sec on"><p id="load">Loading…</p></div>
-  <div id="s-dest" class="sec"><h2 id="t-whereto"></h2><input id="q" type="search" autocomplete="off" enterkeyhint="search"><div id="places" class="rows"></div></div>
+  <div id="s-dest" class="sec"><p id="demo0"></p><h2 id="t-whereto"></h2><input id="q" type="search" autocomplete="off" enterkeyhint="search"><div id="places" class="rows"></div></div>
   <div id="s-where" class="sec"><div id="goal" class="panel"><span id="goalname"></span><button id="chg"></button></div><h2 id="t-stand"></h2><p id="t-standsub"></p>
     <div class="zoom"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button></div>
     <div id="planbox" class="panel"><svg id="plan0"></svg></div><p id="pickmsg"></p><div id="pairs" class="rows"></div>
@@ -77,7 +84,7 @@
     <button id="go" class="btn" disabled></button><p id="why"></p></div>
   <div id="log0" class="panel"><b>Accuracy log (this phone)</b><pre id="logpre"></pre><div class="zoom"><button id="logCopy" class="btn ghost">Copy</button><button id="logClear" class="btn ghost">Clear</button></div></div>
 </div>
-<div id="hud"><div id="chip" class="hp ui"><div id="ico"></div><div><div id="c1"></div><div id="c2"></div></div></div><div id="lbl"></div>
+<div id="hud"><div id="demoTag" class="hp"></div><div id="chip" class="hp ui"><div id="ico"></div><div><div id="c1"></div><div id="c2"></div></div></div><div id="lbl"></div>
   <div id="chk" class="hp ui"><div id="chkBig">–</div><div id="chkSub"></div><div id="chkPts"></div><div class="two"><button id="chkUse">Use this point too</button><button id="chkCopy">Copy log</button></div><pre id="chkLog"></pre></div>
   <div id="mini" class="hp ui"><svg id="plan1"></svg></div><button id="redo" class="hp ui"></button><button id="mark" class="ui"></button>
   <div id="card" class="hp ui"><b id="cardT"></b><div id="cardS"></div><div class="two"><a id="cardA" class="btn"></a><button id="cardB" class="btn ghost"></button></div></div><div id="list" class="hp ui"></div>
@@ -87,7 +94,7 @@
 /*NM_AR_CORE*/
 /*NM_POI_CORE*/
 const $ = (id) => document.getElementById(id), qp = new URLSearchParams(location.search), hp = new URLSearchParams(location.hash.slice(1));
-const CHECK = qp.get('check') === '1', OPER = qp.get('operator') === '1', SERVER = (qp.get('server') || '').replace(/\/+$/, ''), KEY = hp.get('k') || '';
+const DEMO = qp.get('demo') === '1', CHECK = !DEMO && qp.get('check') === '1', OPER = !DEMO && qp.get('operator') === '1', SERVER = (qp.get('server') || '').replace(/\/+$/, ''), KEY = hp.get('k') || '';
 const LANG = (qp.get('lang') || document.documentElement.lang || 'en').toLowerCase().startsWith('hi') ? 'hi' : 'en'; document.documentElement.lang = LANG;
 // Every word a visitor reads or hears. Operator and check screens are English only.
 const TXT = { en: { h1: 'AR guide', whereTo: 'Where do you want to go?', search: 'Search places', noPlaces: 'This tour has no places yet. Add places in the 3D tour first.', noMatch: 'No place matches. Try another word.',
@@ -104,7 +111,7 @@ const TXT = { en: { h1: 'AR guide', whereTo: 'Where do you want to go?', search:
     left: 'Turn left', right: 'Turn right', inleft: 'Turn left in {m} m', inright: 'Turn right in {m} m', sayinleft: 'In {m} metres, turn left', sayinright: 'In {m} metres, turn right', straight: 'Go straight', back: 'Turn around', backSub: 'The route is behind you',
     togo: '{m} m left · {t}', lost: 'Look around slowly', lostSub: 'The phone lost its place. The line comes back by itself.', replan: 'Route updated', noWay: 'No walkable way found from here. Showing the straight line.',
     arrived: 'You have arrived', arrivedSub: '{name} is here.', sayArrived: 'You have arrived at {name}.', sayStart: '{m} metres to {name}.', show3d: 'Show me in 3D', another: 'Another place', choose: 'Choose a place', exit: 'Exit',
-    restart: 'Tracking restarted. Mark the two points again.', ended: 'AR ended.', fail: 'AR could not start: {e}', usePics: 'Use the picture lock' },
+    restart: 'Tracking restarted. Mark the two points again.', ended: 'AR ended.', demo: 'Demo: not your real position', demoSub: 'Demo: not your real position. The walk on the screen is made up, so this can be shown anywhere.', fail: 'AR could not start: {e}', usePics: 'Use the picture lock' },
   hi: { h1: 'एआर गाइड', whereTo: 'आप कहाँ जाना चाहते हैं?', search: 'जगह खोजें', noPlaces: 'इस टूर में अभी कोई जगह नहीं है।', noMatch: 'कोई जगह नहीं मिली। दूसरा शब्द आज़माएँ।',
     noAr: 'इस डिवाइस पर एआर नहीं चलता', noArSub: 'इसके लिए एंड्रॉइड फ़ोन पर क्रोम चाहिए। रास्ता आप 3D टूर में देख सकते हैं।', see3d: 'रास्ता 3D में दिखाएँ', open3d: '3D टूर खोलें',
     standQ: 'आप कहाँ खड़े हैं?', standSub: 'फ़र्श के दो बिंदु चुनें जो आपको यहाँ से दिखते हैं। कैमरे से आप दोनों पर निशान लगाएँगे।', apart: '{m} मीटर दूर', best: 'सबसे अच्छा', short: 'छोटे रास्तों के लिए',
@@ -119,7 +126,7 @@ const TXT = { en: { h1: 'AR guide', whereTo: 'Where do you want to go?', search:
     left: 'बाएँ मुड़ें', right: 'दाएँ मुड़ें', inleft: '{m} मीटर में बाएँ मुड़ें', inright: '{m} मीटर में दाएँ मुड़ें', sayinleft: '{m} मीटर बाद बाएँ मुड़ें', sayinright: '{m} मीटर बाद दाएँ मुड़ें', straight: 'सीधे चलें', back: 'पीछे मुड़ें', backSub: 'रास्ता आपके पीछे है',
     togo: '{m} मीटर बाकी · {t}', lost: 'धीरे-धीरे चारों ओर देखें', lostSub: 'फ़ोन अपनी जगह भूल गया। रेखा अपने आप लौट आएगी।', replan: 'नया रास्ता', noWay: 'यहाँ से चलने का रास्ता नहीं मिला। सीधी रेखा दिखा रहे हैं।',
     arrived: 'आप पहुँच गए', arrivedSub: '{name} यहीं है।', sayArrived: 'आप {name} पहुँच गए।', sayStart: '{name} तक {m} मीटर।', show3d: '3D में दिखाएँ', another: 'दूसरी जगह', choose: 'जगह चुनें', exit: 'बंद करें',
-    restart: 'ट्रैकिंग फिर शुरू हुई। दोनों बिंदुओं पर फिर निशान लगाएँ।', ended: 'एआर बंद हुआ।', fail: 'एआर शुरू नहीं हो सका: {e}', usePics: 'तस्वीरों वाला लॉक लें' } };
+    restart: 'ट्रैकिंग फिर शुरू हुई। दोनों बिंदुओं पर फिर निशान लगाएँ।', ended: 'एआर बंद हुआ।', demo: 'डेमो: यह आपकी असली जगह नहीं है', demoSub: 'डेमो: यह आपकी असली जगह नहीं है। स्क्रीन पर चलना बनावटी है, इसलिए इसे कहीं भी दिखाया जा सकता है।', fail: 'एआर शुरू नहीं हो सका: {e}', usePics: 'तस्वीरों वाला लॉक लें' } };
 const tr = (k, v = {}) => (TXT[LANG][k] ?? TXT.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const show = (id, on, how = 'flex') => { $(id).style.display = on ? how : 'none'; }, sec = (id) => ['s-load', 's-dest', 's-where'].forEach((s) => $(s).classList.toggle('on', s === id));
@@ -130,7 +137,7 @@ const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)) |
 const getJ = (f) => fetch('./' + f, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const [wj, ov, navJ, poisJ, anchJ] = await Promise.all(['walls.json', 'overlay.json', 'nav.json', 'pois.json', 'anchors.json'].map(getJ));
 const nav = navJ ? await decodeNav(navJ).catch(() => null) : null, walls = (wj && wj.walls) || [], outline = wj && wj.outline && wj.outline.length > 2 ? wj.outline : null;
-const places = [...readPois(poisJ).map((p) => ({ id: p.id, name: p.name, category: p.category, note: p.note || '', words: poiWords(p), at: p.pos, pos: p.approach ? [p.approach[0], 0, p.approach[1]] : [p.pos[0], 0, p.pos[2]] })),
+const places = [...readPois(poisJ).filter((p) => p.category !== 'help').map((p) => ({ id: p.id, name: p.name, category: p.category, note: p.note || '', words: poiWords(p), at: p.pos, pos: p.approach ? [p.approach[0], 0, p.approach[1]] : [p.pos[0], 0, p.pos[2]] })),
   ...((ov && ov.spots) || []).map((s, i) => ({ id: 'spot' + (i + 1), name: s.title, category: 'spot', note: '', words: String(s.title).toLowerCase(), at: [s.x, 0, s.z], pos: [s.x, 0, s.z], spot: true }))];
 const SCALE = anchJ && !Array.isArray(anchJ) && anchJ.scale > 0.8 && anchJ.scale < 1.25 ? +anchJ.scale : null;     // the scan's scale, when an operator measured it
 const all2 = [...(outline || []), ...walls.flatMap((w) => [[w[0], w[1]], [w[2], w[3]]]), ...places.map((p) => [p.at[0], p.at[2]])];
@@ -170,10 +177,11 @@ const toMetres = (svg, ev) => { const q = new DOMPoint(ev.clientX, ev.clientY).m
 let dest = null, pair = null, pick = null, zoom = 1;                                          // pick: the points tapped on the plan so far ("own" pair), or null
 const xrOk = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
 for (const [id, k] of [['t-h1', 'h1'], ['t-whereto', 'whereTo'], ['t-stand', 'standQ'], ['t-standsub', 'standSub'], ['t-noar', 'noAr'], ['t-noarsub', 'noArSub'], ['chg', 'change'], ['go', 'openCam'], ['exit', 'exit'], ['redo', 'redo']]) $(id).textContent = tr(k);
-$('q').placeholder = tr('search'); show('noar', !xrOk); show('oper', OPER); document.title = 'NAMMA ' + tr('h1');
+$('q').placeholder = tr('search'); show('noar', !xrOk && !DEMO); show('oper', OPER); $('demoTag').textContent = tr('demo'); $('demo0').textContent = tr('demoSub'); show('demo0', DEMO, 'block'); document.title = 'NAMMA ' + tr('h1');
 const tourLink = (p) => './index.html' + (p ? '?to=' + encodeURIComponent(p.id) : '');
 function setDest(p) { dest = p; $('tour').href = tourLink(p); $('tour').textContent = p ? tr('see3d') : tr('open3d'); $('goalname').textContent = p ? tr('to', { name: p.name }) : '';
-  drawPlaces(); if (p && (xrOk || OPER || CHECK)) { sec('s-where'); drawWhere(); } }
+  drawPlaces(); if (p && DEMO) { (xrOk ? start(true) : startFlat()).catch((e) => { $('demo0').textContent = tr('fail', { e: e && e.message ? e.message : e }); }); return; }   // the demo has no "where are you standing"
+  if (p && (xrOk || OPER || CHECK)) { sec('s-where'); drawWhere(); } }
 function drawPlaces() { const words = cleanQuery($('q').value), hits = places.filter((p) => matchWords(words, p.words));
   $('places').innerHTML = !places.length ? `<p>${esc(tr('noPlaces'))}</p>` : !hits.length ? `<p>${esc(tr('noMatch'))}</p>`
     : hits.map((p) => `<button class="row${dest === p ? ' on' : ''}" data-id="${esc(p.id)}"><i></i><span><b>${esc(p.name)}</b>${p.note && p.note !== 'NA' ? `<small>${esc(p.note)}</small>` : ''}</span></button>`).join(''); }
@@ -211,9 +219,9 @@ const logShow = () => { $('logpre').textContent = logLines.join('\n') || 'Nothin
 const logAdd = (s) => { logLines.push(new Date().toTimeString().slice(0, 8) + ' ' + s); logLines = logLines.slice(-200); store.set(LOGKEY, logLines); logShow(); console.log('[ar]', s); };
 if (CHECK) { show('log0', true, 'block'); logShow(); $('logCopy').onclick = $('chkCopy').onclick = () => navigator.clipboard && navigator.clipboard.writeText(logLines.join('\n')); $('logClear').onclick = () => { logLines = []; store.set(LOGKEY, []); logShow(); }; }
 sec('s-dest'); setDest(null);
-{ const want = (qp.get('to') || '').toLowerCase(), p = want && places.find((x) => x.id.toLowerCase() === want || x.name.toLowerCase() === want); if (p) setDest(p); else if (OPER) { sec('s-where'); drawWhere(); } }
+{ const want = (qp.get('to') || '').toLowerCase(), p = want && places.find((x) => x.id.toLowerCase() === want || x.name.toLowerCase() === want); if (p && !DEMO) setDest(p); else if (OPER) { sec('s-where'); drawWhere(); } }   // the demo starts on a touch (the camera and the voice need one), so there ?to= is not used
 if (pairs.length && pairs[0].kind === 'saved') pair = pairs[0];                               // the team's first saved pair is the default
-$('go').onclick = () => start().catch((e) => { $('why').textContent = tr('fail', { e: e && e.message ? e.message : e }); });
+$('go').onclick = () => start(false).catch((e) => { $('why').textContent = tr('fail', { e: e && e.message ? e.message : e }); });
 
 // ---- sound and buzz ----------------------------------------------------------------------------------------------------------
 let mute = false, voice = null; const synth = 'speechSynthesis' in window ? speechSynthesis : null;
@@ -238,12 +246,12 @@ const post = (x, z, y0, y1, r) => [...quad([x - r, y0, z], [x + r, y0, z], [x + 
 const fineOf = (pts) => { const out = []; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.25));
   for (let k = i === 1 ? 0 : 1; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, 0, a[2] + (b[2] - a[2]) * k / n]); } return out; };   // heights are the floor the taps hit, not the scan's
 const BAND = 0.5;
-let session = null, phase = 'idle', J = null, taps = [], hit = null, hits = [], lost = false, fade = 1, me = [0, 0, 0], fwd = [0, 0, -1], t0 = 0, tTap = [0, 0], tLock = 0, lockInfo = null;
+let session = null, quit = null, demo = null, phase = 'idle', J = null, taps = [], hit = null, hits = [], lost = false, fade = 1, me = [0, 0, 0], fwd = [0, 0, -1], t0 = 0, tTap = [0, 0], tLock = 0, lockInfo = null;
 let R = null, P = null, hid = [], spoken = new Set(), offAt = 0, backAt = 0, flashT = 0, flashS = '', progAt = 0, hidAt = 0, miniAt = 0, chkPt = null, chkPairs = [], chkLast = null, Jsrv = null, fixes = [], busy = false, lastTm = 0;
-const hudMode = () => { $('hud').className = (phase === 'lock' ? 'lock' : CHECK && J ? 'check' : '') + (lost ? ' lost' : ''); };
-const card = (title, sub, a, b) => { show('card', !!title); if (!title) return; $('cardT').textContent = title; $('cardS').textContent = sub; show('cardA', !!a); if (a) { $('cardA').textContent = a.text; $('cardA').href = a.href; } $('cardB').textContent = b.text; $('cardB').onclick = b.go; };
+const hudMode = () => { $('hud').className = (phase === 'lock' ? 'lock' : CHECK && J ? 'check' : '') + (lost ? ' lost' : '') + (DEMO ? ' demo' : ''); };
+const card = (title, sub, a, b) => { show('card', !!title); $('mini').style.visibility = $('mark').style.visibility = title ? 'hidden' : ''; if (!title) return; $('cardT').textContent = title; $('cardS').textContent = sub; show('cardA', !!a); if (a) { $('cardA').textContent = a.text; $('cardA').href = a.href; } $('cardB').textContent = b.text; $('cardB').onclick = b.go; };
 function toLock(msg) { phase = 'lock'; J = null; R = P = null; taps = []; chkPairs = []; card(null); show('list', false); hudMode(); lockUi(msg); miniDraw(); }
-function lockUi(msg) { const n = taps.length + 1; $('mark').textContent = tr('mark', { n: Math.min(2, n) }); $('redo').classList.toggle('on', taps.length > 0); $('dstN').textContent = dest ? tr('to', { name: dest.name }) : tr('choose'); $('dstS').textContent = pair ? pairName(pair) : '';
+function lockUi(msg) { const n = taps.length + 1; $('mark').textContent = tr('mark', { n: Math.min(2, n) }); $('redo').classList.toggle('on', taps.length > 0); $('dstN').textContent = dest ? dest.name : tr('choose'); $('dstS').textContent = pair ? pairName(pair) : '';
   if (msg) { flashS = msg; flashT = performance.now() + 5000; } }
 function miniDraw() { if (phase === 'lock') drawPlan($('plan1'), { marks: pair ? [{ p: pair.a, label: '1', cls: taps.length === 0 ? 'mk2' : 'mk' }, { p: pair.b, label: '2', cls: taps.length === 1 ? 'mk2' : 'mk' }] : [] });
   else if (J) { const h = unapply(J, me), f = unapply(J, [me[0] + fwd[0], me[1], me[2] + fwd[2]]), big = $('mini').classList.contains('big');
@@ -261,9 +269,9 @@ function tryLock() { const L = fromTwoPoints(pair.a, pair.b, taps[0], taps[1], {
     card(tr('eTitle'), tr({ close: 'eClose', distance: 'eDist', level: 'eLevel', outside: 'eOut' }[L.why], v), null, { text: tr('again'), go: () => toLock() }); taps = []; lockUi(); return; }
   setJoin(L, 'two taps'); }
 function setJoin(L, how) { J = { yaw: L.yaw, s: L.s, t: L.t }; tLock = performance.now(); lockInfo = L; phase = 'guide'; R = P = null; spoken = new Set(); chkPairs = taps.length === 2 ? [{ tour: pair.a, xr: taps[0] }, { tour: pair.b, xr: taps[1] }] : [];
-  hudMode(); card(null); buzz(60); say(tr('sayLocked')); flashS = tr('locked'); flashT = performance.now() + 2500; $('dstN').textContent = dest ? tr('to', { name: dest.name }) : tr('choose'); $('dstS').textContent = '';
+  hudMode(); card(null); buzz(60); say(tr('sayLocked')); flashS = tr('locked'); flashT = performance.now() + 2500; $('dstN').textContent = dest ? dest.name : tr('choose'); $('dstS').textContent = '';
   if (CHECK && L.worth) { const w = L.worth; logAdd(`lock (${how}) ${((tLock - t0) / 1000).toFixed(1)} s after the camera opened, ${((tTap[1] - tTap[0]) / 1000).toFixed(1)} s between the marks · ${pairName(pair)}: plan ${L.tour.toFixed(2)} m, tapped ${L.real.toFixed(2)} m · scale ${L.s.toFixed(3)} (${SCALE ? 'from anchors.json' : L.clamped ? 'measured ' + L.ratio.toFixed(3) + ', clamped' : 'measured'}) · expect ${w.cm.toFixed(0)} cm at 10 m (19 of 20 within ${w.cm95.toFixed(0)} cm)`);
-    $('chkBig').textContent = 'Locked'; $('chkSub').textContent = 'Pick a known point, aim the ring at it, tap Mark.'; chkButtons(); }
+    $('chkBig').textContent = 'Locked'; $('chkSub').textContent = 'Pick a known point. The blue ring is where the page puts it. Aim the gold ring at the real one and tap Mark.'; chkButtons(); }
   if (!dest) openList(); }
 // the accuracy check: a third point whose place in the scan is known. The error is how far the ring's floor hit is from where the join puts it.
 function chkButtons() { $('chkPts').innerHTML = cands.map((c, i) => `<button data-i="${i}" class="${chkPt === c ? 'on' : ''}">${esc(c.name)}</button>`).join(''); $('mark').textContent = chkPt ? 'Mark: ' + chkPt.name : 'Pick a point above'; $('mark').classList.toggle('off', !chkPt); show('chkUse', !!chkLast, 'block'); }
@@ -276,9 +284,9 @@ $('chkUse').onclick = () => { if (!chkLast) return; chkPairs.push(chkLast); chkL
   logAdd(`lock refitted on ${chkPairs.length} points: scale ${L.s.toFixed(3)} (measured ${L.ratio.toFixed(3)}), worst mark ${L.cm.toFixed(0)} cm from its point`); $('chkBig').textContent = 'Refitted'; $('chkSub').textContent = `${chkPairs.length} points, worst ${L.cm.toFixed(0)} cm. For anchors.json: "scale": ${L.ratio.toFixed(3)}`; chkButtons(); };
 // the place list inside the camera view (no keyboard, no system menu there)
 function openList() { $('list').innerHTML = places.map((p) => `<button class="row${dest === p ? ' on' : ''}" data-id="${esc(p.id)}"><i></i><span><b>${esc(p.name)}</b></span></button>`).join(''); show('list', true); card(null); }
-$('list').onclick = (e) => { const b = e.target.closest('.row'); if (!b) return; dest = places.find((p) => p.id === b.dataset.id); show('list', false); $('dstN').textContent = tr('to', { name: dest.name }); if (phase === 'done') phase = 'guide'; R = P = null; spoken = new Set(); hudMode(); };
+$('list').onclick = (e) => { const b = e.target.closest('.row'); if (!b) return; dest = places.find((p) => p.id === b.dataset.id); show('list', false); $('dstN').textContent = dest.name; if (phase === 'done') phase = 'guide'; R = P = null; spoken = new Set(); hudMode(); };
 $('dst').onclick = () => { if ($('list').style.display === 'flex') show('list', false); else openList(); };
-$('mark').onclick = mark; $('redo').onclick = () => toLock(); $('fixp').onclick = () => toLock(); $('exit').onclick = () => session && session.end();
+$('mark').onclick = mark; $('redo').onclick = () => toLock(); $('fixp').onclick = () => toLock(); $('exit').onclick = () => quit && quit();
 
 // the route from where the walker is: the walkable grid's (poi_core route), or the straight line when there is no grid or no way
 function planRoute(here, again) { const to = [dest.pos[0], dest.pos[2]], r = nav ? route(nav, here, to) : { ok: false };
@@ -300,24 +308,54 @@ function step(tm) { const h = unapply(J, me), here = [h[0], h[2]], f = unapply(J
     else if (!soon && nx.in <= 5 && !spoken.has(nx.k + 'pre')) { spoken.add(nx.k + 'pre'); say(tr('sayin' + nx.dir, { m: Math.max(2, Math.round(nx.in)) })); } }
   else chip('straight', tr('straight'), sub); }
 
-async function start() { if (!pair) return; if (synth) try { synth.cancel(); synth.speak(new SpeechSynthesisUtterance(' ')); } catch (e) {}        // speech must first be started by a touch
-  session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local', 'hit-test', 'dom-overlay'], optionalFeatures: SERVER ? ['camera-access'] : [], domOverlay: { root: $('hud') } });
-  const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl', { xrCompatible: true, antialias: true, alpha: true }); await gl.makeXRCompatible();
-  const layer = new XRWebGLLayer(session, gl); session.updateRenderState({ baseLayer: layer });
-  const space = await session.requestReferenceSpace('local'), viewer = await session.requestReferenceSpace('viewer'), hitSrc = await session.requestHitTestSource({ space: viewer });
-  t0 = performance.now(); hits = []; lost = false; $('app').style.display = 'none'; $('hud').style.display = 'block'; toLock();
-  space.addEventListener('reset', () => { fixes = []; Jsrv = null; toLock(tr('restart')); });                 // the AR world has a new origin: the old join means nothing now
-  $('hud').addEventListener('beforexrselect', (e) => { if (e.target.closest && e.target.closest('.ui')) e.preventDefault(); });   // a tap on a button is not a mark
-  session.addEventListener('select', mark);                                                                    // a tap anywhere else on the camera view is
-  session.addEventListener('end', () => { session = null; phase = 'idle'; if (synth) synth.cancel(); $('hud').style.display = 'none'; $('app').style.display = 'flex'; $('why').textContent = tr('ended'); logShow(); });
-  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }, prog = gl.createProgram();
+// one shader, one colour a call: all the page ever draws
+function painter(gl) { const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; }, prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
   const loc = { p: gl.getAttribLocation(prog, 'p'), P: gl.getUniformLocation(prog, 'P'), V: gl.getUniformLocation(prog, 'V'), M: gl.getUniformLocation(prog, 'M'), c: gl.getUniformLocation(prog, 'c') }, buf = gl.createBuffer();
   const tris = (data, col, M = IDENT) => { if (!data.length) return; gl.uniformMatrix4fv(loc.M, false, M); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data instanceof Float32Array ? data : new Float32Array(data), gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(loc.p); gl.vertexAttribPointer(loc.p, 3, gl.FLOAT, false, 0, 0); gl.uniform4f(loc.c, col[0], col[1], col[2], col[3] * fade); gl.drawArrays(gl.TRIANGLES, 0, data.length / 3); };
-  const ACC = [0.91, 0.66, 0.42], RING = ring(0, 0, 0, 0.075, 0.1), DOT = ring(0, 0, 0, 0, 0.014, 12);
+  const begin = (proj, viewInv, vp) => { gl.viewport(vp.x, vp.y, vp.width, vp.height); gl.useProgram(prog); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
+    gl.uniformMatrix4fv(loc.P, false, proj); gl.uniformMatrix4fv(loc.V, false, viewInv); };
+  return { sh, tris, begin }; }
+const ACC = [0.91, 0.66, 0.42];
+// Everything of the tour that is drawn, and the guidance that goes with it: nothing happens here without a join.
+// proj, viewInv: the camera's projection and world-to-camera matrices (column-major, as WebXR gives them).
+function guideFrame(pt, tm, proj, viewInv) { if (!J) return;
+  if (dest && phase === 'guide' && !lost && tm - progAt > 180) { progAt = tm; step(tm); }
+  if (!dest && !lost) chip('aim', tr('choose'), '');
+  if (tm - miniAt > 250) { miniAt = tm; miniDraw(); }
+  const M = joinCm(J);
+  if (R && dest && phase === 'guide' && R.fine.length > 1) { const d = P ? P.d : 0, seen = [], ghost = [], up = (p) => [p[0], 0.012, p[2]], rb = R.rb;
+    for (let i = 1; i < R.fine.length; i++) { if (R.s[i] < d - 0.3) continue; (hid[i] ? ghost : seen).push(...quad(up(rb.L[i - 1]), up(rb.L[i]), up(rb.R[i]), up(rb.R[i - 1]))); }
+    pt.tris(ghost, [...ACC, 0.16], M); pt.tris(seen, [...ACC, 0.55], M);
+    const ch = []; for (const c of chevrons(R.fine, R.s, BAND, 1.0, (tm / 1000 * 0.5) % 1.0)) { if (c.at < d + 0.3 || hid[c.i]) continue; const q = c.pts.map((p) => [p[0], 0.03, p[2]]); ch.push(...quad(q[0], q[1], q[4], q[5]), ...quad(q[1], q[2], q[3], q[4])); }
+    pt.tris(ch, [1, 1, 1, 0.95], M); }
+  if (dest) { const a = dest.at, e = R && R.fine.length ? R.fine[R.fine.length - 1] : [a[0], 0, a[2]], pulse = 0.28 + 0.06 * Math.sin(tm / 300), top = Math.max(1.1, a[1] || 0);
+    pt.tris(ring(e[0], 0.02, e[2], 0, 0.2), [...ACC, 0.6], M); pt.tris(ring(e[0], 0.02, e[2], pulse, pulse + 0.03), [1, 1, 1, 0.9], M); pt.tris(post(a[0], a[2], 0, top, 0.02), [...ACC, 0.95], M); pt.tris(post(a[0], a[2], top, top + 0.16, 0.07), [1, 1, 1, 0.95], M);
+    // the place's name above its post: tour -> AR world -> screen
+    const w = apply(J, [a[0], top + 0.3, a[2]]), V = fromCm(viewInv), Pm = fromCm(proj), ev = V.map((r) => r[0] * w[0] + r[1] * w[1] + r[2] * w[2] + r[3]), c = Pm.map((r) => r[0] * ev[0] + r[1] * ev[1] + r[2] * ev[2] + r[3] * ev[3]);
+    const on = c[3] > 0.2 && Math.abs(c[0] / c[3]) < 1 && Math.abs(c[1] / c[3]) < 1, l = $('lbl'); l.style.display = on ? 'block' : 'none';
+    if (on) { l.textContent = dest.name; l.style.left = ((c[0] / c[3] + 1) / 2 * innerWidth) + 'px'; l.style.top = ((1 - c[1] / c[3]) / 2 * innerHeight) + 'px'; } } else $('lbl').style.display = 'none';
+  if (CHECK && chkPt) { pt.tris(ring(chkPt.p[0], 0.006, chkPt.p[1], 0.1, 0.12, 28), [0.5, 0.78, 1, 0.95], M); pt.tris(ring(chkPt.p[0], 0.006, chkPt.p[1], 0, 0.015, 12), [0.5, 0.78, 1, 0.95], M); }   // where the join puts the point being checked: lay a ruler from it to the real one
+  for (const q of chkPairs.slice(2)) pt.tris(ring(q.xr[0], q.xr[1] + 0.005, q.xr[2], 0, 0.05, 20), [0.5, 0.78, 1, 0.9]); }
+function ended() { session = null; quit = null; phase = 'idle'; J = null; if (synth) synth.cancel(); $('hud').style.display = 'none'; $('app').style.display = 'flex'; $('why').textContent = tr('ended'); if (DEMO) { dest = null; drawPlaces(); } logShow(); }
+
+// The camera view on an AR phone. demoRun: ?demo=1 (no lock, no hit test needed, the join comes from demoTick).
+async function start(demoRun) { if (!demoRun && !pair) return; if (synth) try { synth.cancel(); synth.speak(new SpeechSynthesisUtterance(' ')); } catch (e) {}        // speech must first be started by a touch
+  session = await navigator.xr.requestSession('immersive-ar', demoRun ? { requiredFeatures: ['local', 'dom-overlay'], optionalFeatures: ['hit-test'], domOverlay: { root: $('hud') } }
+    : { requiredFeatures: ['local', 'hit-test', 'dom-overlay'], optionalFeatures: SERVER ? ['camera-access'] : [], domOverlay: { root: $('hud') } });
+  const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl', { xrCompatible: true, antialias: true, alpha: true }); await gl.makeXRCompatible();
+  const layer = new XRWebGLLayer(session, gl); session.updateRenderState({ baseLayer: layer });
+  const space = await session.requestReferenceSpace('local'), viewer = await session.requestReferenceSpace('viewer'); let hitSrc = null;
+  try { hitSrc = await session.requestHitTestSource({ space: viewer }); } catch (e) { if (!demoRun) throw e; }
+  t0 = performance.now(); hits = []; lost = false; quit = () => session && session.end(); $('app').style.display = 'none'; $('hud').style.display = 'block'; if (demoRun) demoBegin(); else toLock();
+  space.addEventListener('reset', () => { if (demoRun) { demo.yaw = demo.f0 = demo.floor = null; return; } fixes = []; Jsrv = null; toLock(tr('restart')); });   // the AR world has a new origin: the old join means nothing now
+  $('hud').addEventListener('beforexrselect', (e) => { if (e.target.closest && e.target.closest('.ui')) e.preventDefault(); });   // a tap on a button is not a mark
+  if (!demoRun) session.addEventListener('select', mark);                                                      // a tap anywhere else on the camera view is
+  session.addEventListener('end', ended);
+  const pt = painter(gl), sh = pt.sh, RING = ring(0, 0, 0, 0.075, 0.1), DOT = ring(0, 0, 0, 0, 0.014, 12);
   // ?server= only: one camera picture at a time to the picture server; its join is offered, never taken by itself
-  let grab = null; if (SERVER) { const binding = new XRWebGLBinding(session, gl), bs = gl.createProgram(); gl.attachShader(bs, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a*0.5+0.5;gl_Position=vec4(a,0.0,1.0);}'));
+  let grab = null; if (SERVER && !demoRun) { const binding = new XRWebGLBinding(session, gl), bs = gl.createProgram(); gl.attachShader(bs, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a*0.5+0.5;gl_Position=vec4(a,0.0,1.0);}'));
     gl.attachShader(bs, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D s;void main(){gl_FragColor=texture2D(s,v);}')); gl.linkProgram(bs);
     const bq = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); let snap = null; const c2 = document.createElement('canvas'), g2 = c2.getContext('2d');
     grab = async (view, tm) => { busy = true; const cam = view.camera, viewCm = Array.from(view.transform.matrix), K0 = intrinsics(view.projectionMatrix, cam.width, cam.height);
@@ -338,36 +376,55 @@ async function start() { if (!pair) return; if (synth) try { synth.cancel(); syn
     if (gone !== lost) { lost = gone; hudMode(); } fade += ((lost ? 0.3 : 1) - fade) * 0.12;
     if (lost) chip('look', tr('lost'), tr('lostSub')); if (!view) return;
     const vm = view.transform.matrix; if (!lost) { me = [vm[12], vm[13], vm[14]]; fwd = [-vm[8], -vm[9], -vm[10]]; }             // lost: the last good place stays (the band freezes)
-    hit = null; if (!lost) { const hr = frame.getHitTestResults(hitSrc), hp = hr.length ? hr[0].getPose(space) : null;
+    hit = null; if (!lost && hitSrc) { const hr = frame.getHitTestResults(hitSrc), hp = hr.length ? hr[0].getPose(space) : null;
       if (hp) { const m = hp.transform.matrix; hit = { m, p: [m[12], m[13], m[14]], floor: m[5] > 0.94 && m[13] < me[1] - 0.5 };   // level, and well below the phone: the floor, not a wall or a table top
         if (hit.floor) { hits.push({ t: tm, p: hit.p }); if (hits.length > 30) hits.shift(); } } }
     if (grab && !busy && view.camera && !lost && phase === 'lock') grab(view, tm);
-    const vp = layer.getViewport(view); gl.viewport(vp.x, vp.y, vp.width, vp.height); gl.useProgram(prog); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
-    gl.uniformMatrix4fv(loc.P, false, view.projectionMatrix); gl.uniformMatrix4fv(loc.V, false, view.transform.inverse.matrix);
-    const aiming = phase === 'lock' || (CHECK && J);
-    if (aiming && hit) { tris(RING, hit.floor ? [...ACC, 0.95] : [0.7, 0.7, 0.7, 0.6], hit.m); tris(DOT, [1, 1, 1, 0.95], hit.m); }
-    if (phase === 'lock') { for (const p of taps) tris(ring(p[0], p[1] + 0.005, p[2], 0, 0.05, 20), [0.5, 0.78, 1, 0.9]);
+    if (demoRun && !lost) demoTick(tm, true);
+    const proj = view.projectionMatrix, viewInv = view.transform.inverse.matrix; pt.begin(proj, viewInv, layer.getViewport(view));
+    const aiming = !demoRun && (phase === 'lock' || (CHECK && J));
+    if (aiming && hit) { pt.tris(RING, hit.floor ? [...ACC, 0.95] : [0.7, 0.7, 0.7, 0.6], hit.m); pt.tris(DOT, [1, 1, 1, 0.95], hit.m); }
+    if (phase === 'lock') { for (const p of taps) pt.tris(ring(p[0], p[1] + 0.005, p[2], 0, 0.05, 20), [0.5, 0.78, 1, 0.9]);
       if (!lost) { const n = taps.length, live = n === 1 && hit && hit.floor ? tr('soFar', { m: Math.hypot(hit.p[0] - taps[0][0], hit.p[2] - taps[0][2]).toFixed(2), t: ((SCALE || 1) * pair.sep).toFixed(2) }) : '';
         chip('aim', tr('pt', { n: Math.min(2, n + 1) }) + ' · ' + pairName(pair), performance.now() < flashT ? flashS : !hit ? tr('findFloor') : !hit.floor ? tr('aimFloor') : live || tr('aim', { what: pointName(pair, Math.min(1, n)) })); }
       if (Jsrv && Jsrv.used >= 3 && $('card').style.display !== 'flex') card(tr('usePics'), `${Jsrv.used} of ${Jsrv.of} pictures agree within ${Jsrv.cm.toFixed(0)} cm`, null, { text: tr('usePics'), go: () => { taps = []; setJoin({ ...Jsrv, worth: null }, 'pictures'); } });
       return; }
-    if (!J) return;
-    if (dest && phase === 'guide' && !lost && tm - progAt > 180) { progAt = tm; step(tm); }
-    if (!dest && !lost) chip('aim', tr('choose'), '');
-    if (tm - miniAt > 250) { miniAt = tm; miniDraw(); }
-    const M = joinCm(J);
-    if (R && dest && phase === 'guide' && R.fine.length > 1) { const d = P ? P.d : 0, seen = [], ghost = [], up = (p) => [p[0], 0.012, p[2]], rb = R.rb;
-      for (let i = 1; i < R.fine.length; i++) { if (R.s[i] < d - 0.3) continue; (hid[i] ? ghost : seen).push(...quad(up(rb.L[i - 1]), up(rb.L[i]), up(rb.R[i]), up(rb.R[i - 1]))); }
-      tris(ghost, [...ACC, 0.16], M); tris(seen, [...ACC, 0.55], M);
-      const ch = []; for (const c of chevrons(R.fine, R.s, BAND, 1.0, (tm / 1000 * 0.5) % 1.0)) { if (c.at < d + 0.3 || hid[c.i]) continue; const q = c.pts.map((p) => [p[0], 0.03, p[2]]); ch.push(...quad(q[0], q[1], q[4], q[5]), ...quad(q[1], q[2], q[3], q[4])); }
-      tris(ch, [1, 1, 1, 0.95], M); }
-    if (dest) { const a = dest.at, e = R && R.fine.length ? R.fine[R.fine.length - 1] : [a[0], 0, a[2]], pulse = 0.28 + 0.06 * Math.sin(tm / 300), top = Math.max(1.1, a[1] || 0);
-      tris(ring(e[0], 0.02, e[2], 0, 0.2), [...ACC, 0.6], M); tris(ring(e[0], 0.02, e[2], pulse, pulse + 0.03), [1, 1, 1, 0.9], M); tris(post(a[0], a[2], 0, top, 0.02), [...ACC, 0.95], M); tris(post(a[0], a[2], top, top + 0.16, 0.07), [1, 1, 1, 0.95], M);
-      // the place's name above its post: tour -> AR world -> screen
-      const w = apply(J, [a[0], top + 0.3, a[2]]), V = fromCm(view.transform.inverse.matrix), Pm = fromCm(view.projectionMatrix), ev = V.map((r) => r[0] * w[0] + r[1] * w[1] + r[2] * w[2] + r[3]), c = Pm.map((r) => r[0] * ev[0] + r[1] * ev[1] + r[2] * ev[2] + r[3] * ev[3]);
-      const on = c[3] > 0.2 && Math.abs(c[0] / c[3]) < 1 && Math.abs(c[1] / c[3]) < 1, l = $('lbl'); l.style.display = on ? 'block' : 'none';
-      if (on) { l.textContent = dest.name; l.style.left = ((c[0] / c[3] + 1) / 2 * innerWidth) + 'px'; l.style.top = ((1 - c[1] / c[3]) / 2 * innerHeight) + 'px'; } } else $('lbl').style.display = 'none';
-    for (const q of chkPairs.slice(2)) tris(ring(q.xr[0], q.xr[1] + 0.005, q.xr[2], 0, 0.05, 20), [0.5, 0.78, 1, 0.9]);
+    guideFrame(pt, tm, proj, viewInv);
   });
 }
+
+// ---- ?demo=1: the guidance screen with a made-up walk, for showing it away from the scanned place ----------------------------
+// Nothing here is a position: the walker moves along the route whatever the phone does, at 0.9 m/s, slower on a short route
+// so that the walk lasts 12 s where it can (never under 0.35 m/s). On an AR phone the tour
+// slides and turns under the phone so that the walker is always where the phone is and the way on always leads where the
+// phone looked when the demo began: the holder stands still and the turns come to them. Without AR the page draws the same band
+// from a made-up eye 1.45 m above the walker over the plain camera picture, or over a dark background when there is no camera.
+function demoFrom(to) { let best = null, bl = -1;                                              // start at the place with the longest walkable way to the destination
+  for (const p of places) { if (p === to) continue; const r = nav ? route(nav, [p.pos[0], p.pos[2]], [to.pos[0], to.pos[2]]) : null, l = r ? (r.ok ? r.length : -1) : Math.hypot(p.pos[0] - to.pos[0], p.pos[2] - to.pos[2]); if (l > bl) { bl = l; best = p; } }
+  return best ? [best.pos[0], best.pos[2]] : [to.pos[0] + 4, to.pos[2]]; }
+function demoBegin() { phase = 'guide'; J = null; R = P = null; lost = false; fade = 1; taps = []; chkPairs = []; demo = { at: demoFrom(dest), d: 0, R: null, yaw: null, f0: null, floor: null, tm: 0, go: 0, head: null, cam: null };
+  card(null); show('list', false); hudMode(); $('dstN').textContent = dest.name; $('dstS').textContent = tr('demo'); }
+function demoTick(tm, xr) { const dt = demo.tm ? Math.min(0.1, (tm - demo.tm) / 1000) : 0; demo.tm = tm; if (!demo.go) demo.go = tm + 1500; let dir = null;
+  if (R && R !== demo.R) { demo.R = R; demo.d = 0; demo.go = Math.max(demo.go, tm + 1200); }                    // a new route (the first, or another place): from its start, after a breath
+  if (R && R.fine.length > 1) { if (phase === 'guide' && tm > demo.go) demo.d = Math.min(R.s[R.s.length - 1], demo.d + Math.min(0.9, Math.max(0.35, R.s[R.s.length - 1] / 12)) * dt);
+    const q = along(R.fine, R.s, demo.d); demo.at = [q.p[0], q.p[2]]; dir = along(R.fine, R.s, demo.d + 0.7).t; }
+  if (xr) { if (hit && hit.floor) demo.floor = Math.min(demo.floor ?? Infinity, hit.p[1]);                      // the lowest level surface seen is the floor; none seen yet: 1.35 m under the phone
+    if (demo.f0 == null && Math.hypot(fwd[0], fwd[2]) > 0.3) demo.f0 = Math.atan2(fwd[0], fwd[2]);            // the way the phone looked when the demo began: the route always leads that way
+    if (demo.f0 != null && dir) { const want = demo.f0 - Math.atan2(dir[0], dir[1]); demo.yaw = demo.yaw == null ? want : demo.yaw + wrap(want - demo.yaw) * Math.min(1, 3 * dt); }
+    const yaw = demo.yaw ?? 0, q = ry(yaw, [demo.at[0], 0, demo.at[1]]); J = { yaw, s: 1, t: [me[0] - q[0], demo.floor ?? me[1] - 1.35, me[2] - q[2]] }; return; }
+  const want = dir ? Math.atan2(dir[0], -dir[1]) : 0; demo.head = demo.head == null ? want : demo.head + wrap(want - demo.head) * Math.min(1, 3 * dt);   // the made-up eye turns with the route, not in one jump
+  const h = demo.head, pd = 0.42, f = [Math.sin(h) * Math.cos(pd), -Math.sin(pd), -Math.cos(h) * Math.cos(pd)], r = [Math.cos(h), 0, Math.sin(h)], u = [Math.sin(h) * Math.sin(pd), Math.cos(pd), -Math.cos(h) * Math.sin(pd)];
+  const e = [demo.at[0], 1.45, demo.at[1]], dotE = (v) => v[0] * e[0] + v[1] * e[1] + v[2] * e[2], k = 1 / Math.tan(0.56), asp = innerWidth / innerHeight, n = 0.05, fr = 60;
+  demo.cam = { view: [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dotE(r), -dotE(u), dotE(f), 1], proj: [k / asp, 0, 0, 0, 0, k, 0, 0, 0, 0, (fr + n) / (n - fr), -1, 0, 0, 2 * fr * n / (n - fr), 0] };
+  me = e; fwd = f; J = { yaw: 0, s: 1, t: [0, 0, 0] }; }
+// The demo where there is no AR (an iPhone, a laptop): our own canvas over the camera picture.
+async function startFlat() { if (synth) try { synth.cancel(); synth.speak(new SpeechSynthesisUtterance(' ')); } catch (e) {}
+  const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { alpha: true, antialias: true }), vid = document.createElement('video'); if (!gl) throw new Error('no WebGL');
+  cv.id = 'flat'; vid.id = 'cam'; vid.muted = true; vid.playsInline = true; vid.autoplay = true; document.body.insertBefore(vid, $('hud')); document.body.insertBefore(cv, $('hud'));
+  let stream = null, on = true; try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); vid.srcObject = stream; vid.play().catch(() => {}); } catch (e) {}   // no camera, or not allowed: the dark background stays
+  quit = () => { on = false; if (stream) stream.getTracks().forEach((t) => t.stop()); vid.remove(); cv.remove(); ended(); };
+  $('app').style.display = 'none'; $('hud').style.display = 'block'; demoBegin(); const pt = painter(gl);
+  requestAnimationFrame(function loop(tm) { if (!on) return; requestAnimationFrame(loop); const w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); demoTick(tm, false);
+    pt.begin(demo.cam.proj, demo.cam.view, { x: 0, y: 0, width: w, height: h }); guideFrame(pt, tm, demo.cam.proj, demo.cam.view); }); }
 </script></body></html>
