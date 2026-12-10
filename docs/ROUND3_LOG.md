@@ -200,6 +200,16 @@ It is not a real phone: a mid-range Android will be slower at starting the 3D vi
   at about 1,000 frames, training, preview, mesh, objects.
 - **Not done:** no result yet. A preview tour published while the full model still trains is not built. No stepped hall.
 
+### 10 Dec: the streamed trial with today's page, checked on its link
+- Page-only publish onto the same link (GitHub run 48550609294): live check passed (six spots 0.93 to 0.97, zoom 1.0,
+  direction 0.0 deg). Its build log is real: 1 h 33 min from video to model (the Kaggle session of 27 Nov), 416 frames,
+  30.02 dB, 1.5 M splats.
+- Opened at phone size with `cdp.mjs`: "This twin" shows those lines; the ruler measured 57 cm between two floor taps and
+  drew it; "Sharpening" sits above the bottom bar; no script errors; first picture 4.1 s without a throttle.
+- **Trade-off the owner should look at before this becomes the live tour:** the first seconds of a streamed tour are soft
+  (the coarse level), and it stays soft in places until the stream ends: 38 s here without a throttle, over 60 s on 4G.
+  The live tour shows nothing for 26 s on 4G and is then complete. Nothing about the live tour has been changed.
+
 ### Things found that the team should know
 - The tour Spaces: `anasrazy/namma-tour` is full (1 GB); `namma-tour-2` holds about 700 MB of its 1 GB, about 270 MB of it
   trial copies from 26 Nov to 10 Dec. A hall tour on Day 1 may spill to a new Space (the code does that by itself, the link
