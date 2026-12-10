@@ -222,7 +222,7 @@ PLACES:\n${places}\nSPOTS:\n${spots}\nVISITOR: ${near ? `nearest place is ${near
     b.onclick = () => (t === 'Give me a tour' && window.nammaGuide ? (open(false), guideBegin()) : ask(t)); chips.appendChild(b); });
   // the guided tour in the visitor's language: its captions are translated once (one call), then it runs with no network
   const guideLines = {};
-  async function guideBegin() { const G = window.nammaGuide; if (!G) return false; const lang = langI.value;
+  async function guideBegin() { const G = window.nammaGuide; if (!G) return false; const lang = langI.value; open(false);   // the tour has the screen
     if (lang === 'auto' || lang === 'English') return G.start({ lines: null, tag: 'en-IN' }); if (guideLines[lang]) return G.start({ lines: guideLines[lang], tag: TAG[lang] });
     toast('Preparing the tour in ' + lang + ' …', true, 8000);
     try { const stops = G.stops(), res = await (await relay('/chat', { contents: [{ role: 'user', parts: [{ text: `Translate the "name" and "text" of each item into ${lang}, in its own script, natural and spoken-style. Keep switch labels, codes and numbers (RM-1, PDB-1, PSMB) as they are. Answer with JSON only: an array of {"id","name","text"} in the same order.\n` + JSON.stringify(stops) }] }] })).json();
