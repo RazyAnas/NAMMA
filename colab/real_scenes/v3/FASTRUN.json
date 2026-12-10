@@ -1,19 +1,19 @@
 {
- "n": 2,
- "source": "kaggle:namma-in-20261116-132659-2f21",
+ "n": 3,
+ "source": "dl3dv-video:d961728dc5b54ceb70018b4d433041737a51957ebe9f90747097b777c0879f73",
  "kernel": "namma-speed",
  "only_if_idle": true,
  "env": {
-  "NAMMA_REF": "claude/fast-train",
+  "NAMMA_REF": "round3/finale",
   "FAST": "1",
   "FAST_DEPS": "1",
   "NFRAMES": "auto",
   "LONG": "1440",
   "OBJECTS": "1",
-  "FAST_FRAMES": "420",
-  "VARIANTS": "[[\"full\", 28000, 1500000, \"fbg+dense+prior\"], [\"plain\", 28000, 1500000, \"fbg+dense\"]]"
+  "FAST_FRAMES": "300",
+  "VARIANTS": "[[\"full\", 15000, 2000000, \"fbg+res0.5_0.6+dense\"], [\"preview\", 7000, 1000000, \"fbg+res0.5_0.6+dense\"]]"
  },
- "scene": "the switch room's own video (app job 20261116-132659-2f21, already on Kaggle as a private dataset), video to tour",
- "how": "change n and push to claude/fast-train: .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py with preset fast's settings. The tour goes to a new folder; the old tours stay.",
- "note": "run 2 (27 Nov): preset quality end to end on the same video. 'full' is the preset's model (needle guard on) and makes the tour; 'plain' is the same recipe without the guard on the second T4 at the same time, so the guard's effect is measured, not assumed. The tour is built with viewer 1.42, horizontal field of view and quality by device. Run 1 (26 Nov): preset fast, 55 min, 29.12 dB (final/NOTES.md, 'Fast training')."
+ "scene": "DL3DV-ALL-video 10K/d961728d...: whole house, 17 min (test video, non-commercial data, testing only): the largest scene this project has, standing in for a lecture hall",
+ "how": "change n and push to round3/finale (or claude/fast-train): .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
+ "note": "run 3 (10 Dec): hall-scale timing for Round 3, candidate preset 'venue'. Wanted: minutes of the camera solve at about 1,000 frames (the fast run's solve took 21.5 min for 308 frames, three times its forecast), of training 2 M splats for 15,000 steps, of the 7,000-step preview on the second T4, of mesh and objects; and whether the whole job stays inside one Kaggle session. Runs 1 and 2 (26, 27 Nov): presets fast and quality on the switch room (final/NOTES.md)."
 }

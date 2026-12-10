@@ -1,12 +1,12 @@
 # Preset "fast" end to end (plan of 26 Nov): a recorded video -> frames -> cameras -> short training -> mesh, object layer -> tour.
-# Only on the branch claude/fast-train: nothing here runs for main or the production branch.
+# Only on the branches claude/fast-train and round3/finale (10 Dec): nothing here runs for main or the production branch.
 # Start: change "n" in colab/real_scenes/v3/FASTRUN.json and push to claude/fast-train. Kaggle kernel namma-speed; not started
 # while another Kaggle job of the account runs ("only_if_idle"). The tour is published to a new folder (link: tour_url.txt in the
 # private results dataset, never in this log).
 name: fast
 on:
   push:
-    branches: [claude/fast-train]
+    branches: [claude/fast-train, round3/finale]
     paths: [colab/real_scenes/v3/FASTRUN.json]
 concurrency:
   group: kaggle-gpu
