@@ -414,6 +414,10 @@ function removePoi(id) { const p = byId(id); if (!p) return false; index.remove(
         if (w._velocity) { w._velocity.x = 0; w._velocity.z = 0; }
         const dx = e[0] - p.pos[0], dz = e[1] - p.pos[2]; if (w._targetAngles && Math.hypot(dx, dz) > 0.05) w._targetAngles.y = Math.atan2(-dx, -dz) * 180 / Math.PI;
         window.nammaAt = p.id; toast(`You are at ${p.name}`, true, 3500); } catch (er) { console.warn(er); } }, 700); }, 200); } }
+// ---- a link straight to a route: ?to=<place id, or its name> (the AR page's "Show me in 3D", a shared link) ----
+{ const to = qs.get('to'), p = to ? (byId(to) || pois.find((x) => x.name.toLowerCase() === to.toLowerCase())) : null;
+  if (p) { let n = 0; const k = setInterval(() => { if (++n > 600) return clearInterval(k); if (!document.body.classList.contains('namma-show') || !window.viewer) return; clearInterval(k);
+      setTimeout(() => { try { if (p.category === 'help') openCard(p); else pickPlace(p); } catch (e) { console.warn(e); } }, 600); }, 200); } }
 const api = window.nammaPoi = { version: 1, admin, onArrive: [],
   list: () => pois.slice(), get: byId, nav: () => nav, index,
   aiFind, lastAi: null, add: (p) => addPoi(p),                                                                    // {name, pos [x, y, z], category?, note?, thumb?}

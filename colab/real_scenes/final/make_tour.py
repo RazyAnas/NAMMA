@@ -427,14 +427,14 @@ OVERLAY = """<style>
     closeHelp = () => { help.style.display = 'none'; };
   document.getElementById('nm-hx').onclick = closeHelp; document.getElementById('nm-hgo').onclick = closeHelp; help.onclick = (e) => { if (e.target === help) closeHelp(); };
   document.getElementById('nm-helpbtn').onclick = (e) => { e.stopPropagation(); openHelp(); };
-  // AR guide: the button appears when this tour has its AR map (ar_shape.bin, written with the collision mesh; the AR page is ar.html)
+  // AR guide: the button appears when this tour has its AR page (ar.html: the two-tap lock needs only walls, floor grid and places,
+  // 10 Dec; before, only with the shape map ar_shape.bin). A device without AR gets the page's demo walk, labelled as a demo.
   { const ar = document.getElementById('nm-ar');
-    fetch('./ar_shape.bin').then(r => { if (r.ok) { ar.style.display = 'flex'; document.body.classList.add('nm-has-ar'); } }).catch(() => {});
+    fetch('./ar.html', { method: 'HEAD' }).then(r => { if (r.ok) { ar.style.display = 'flex'; document.body.classList.add('nm-has-ar'); } }).catch(() => {});
     ar.onclick = async (e) => { e.stopPropagation();
       const ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
-      if (ok) { location.href = './ar.html'; return; }
-      const t = document.getElementById('nm-toast'); t.textContent = 'AR needs an Android phone with Chrome, standing in this room. Open this same link there and tap AR.';
-      t.classList.remove('ok'); t.style.display = 'block'; setTimeout(() => { t.style.display = 'none'; }, 7000); }; }
+      const r = window.nammaPoi && window.nammaPoi.route && window.nammaPoi.route(), to = r && r.goal && r.goal.id ? 'to=' + encodeURIComponent(r.goal.id) : '';
+      location.href = './ar.html' + (ok ? (to ? '?' + to : '') : '?demo=1' + (to ? '&' + to : '')); }; }
   { const t0 = Date.now(), k = setInterval(() => { const v = window.viewer; if (window.nammaNoGfx && window.nammaNoGfx()) { clearInterval(k); return; }
       if ((v && v.state && v.state.loaded) || Date.now() - t0 > 120000) { clearInterval(k); openHelp(); } }, 300); }
   addEventListener('keydown', (e) => { const v = window.viewer; if (e.shiftKey && e.code === 'KeyH' && !(v && v.state && v.state.loaded) && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) openHelp(); });

@@ -139,7 +139,8 @@ const [wj, ov, navJ, poisJ, anchJ] = await Promise.all(['walls.json', 'overlay.j
 const nav = navJ ? await decodeNav(navJ).catch(() => null) : null, walls = (wj && wj.walls) || [], outline = wj && wj.outline && wj.outline.length > 2 ? wj.outline : null;
 const places = [...readPois(poisJ).filter((p) => p.category !== 'help').map((p) => ({ id: p.id, name: p.name, category: p.category, note: p.note || '', words: poiWords(p), at: p.pos, pos: p.approach ? [p.approach[0], 0, p.approach[1]] : [p.pos[0], 0, p.pos[2]] })),
   ...((ov && ov.spots) || []).map((s, i) => ({ id: 'spot' + (i + 1), name: s.title, category: 'spot', note: '', words: String(s.title).toLowerCase(), at: [s.x, 0, s.z], pos: [s.x, 0, s.z], spot: true }))];
-const SCALE = anchJ && !Array.isArray(anchJ) && anchJ.scale > 0.8 && anchJ.scale < 1.25 ? +anchJ.scale : null;     // the scan's scale, when an operator measured it
+const TAPED = poisJ && poisJ.scale && +poisJ.scale.taped > 0 && +poisJ.scale.k >= 0.5 && +poisJ.scale.k <= 2 ? +poisJ.scale.k : null;   // the tour's taped scale (index.html, ruler + Set scale): real metres per tour metre
+const SCALE = anchJ && !Array.isArray(anchJ) && anchJ.scale > 0.8 && anchJ.scale < 1.25 ? +anchJ.scale : TAPED;     // the scan's scale, when an operator measured it
 const all2 = [...(outline || []), ...walls.flatMap((w) => [[w[0], w[1]], [w[2], w[3]]]), ...places.map((p) => [p.at[0], p.at[2]])];
 const box = wj && wj.box ? [wj.box[0], wj.box[2], wj.box[3], wj.box[5]] : all2.length ? [Math.min(...all2.map((p) => p[0])), Math.min(...all2.map((p) => p[1])), Math.max(...all2.map((p) => p[0])), Math.max(...all2.map((p) => p[1]))] : null;
 const pairs = anchorPairs(wj, anchJ, places.filter((p) => !p.spot).map((p) => ({ name: p.name, category: p.category, pos: p.at })));

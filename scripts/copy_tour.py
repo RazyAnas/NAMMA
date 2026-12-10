@@ -40,7 +40,7 @@ def update_page(tour):
     if os.environ.get('TOUR_MINIFY', '1') != '0' and not os.environ.get('NAMMA_LOCAL'): make_tour.minify_js(f'{tour}/index.js')
     wr(f'{tour}/index.html', h)
     arp = make_tour.ar_page()
-    if arp and os.path.exists(f'{tour}/ar_map.bin'): wr(f'{tour}/ar.html', arp)
+    if arp: wr(f'{tour}/ar.html', arp)                                # the two-tap page needs no AR map (10 Dec)
     return dict(format=fmt, budget=int(b.group(1)) if b else 4, files=len(os.listdir(tour)))
 
 
