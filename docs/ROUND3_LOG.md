@@ -402,8 +402,12 @@ forget waht we have to acheive and what we have done."
 - A real question on the link at phone size ("What is this room and where is the main door?"): answered in 12.5 s
   ("an electrical panel room ...") and started the route to Main door.
 - `pytest tests/v3`: 149 passed, 5 skipped. Browser tests: 44 passed.
+- Two page updates of the same new copy the same night (labels out: publish log "markers 12 -> 6", live check ok, spot 1
+  0.96; assistant panel under the route bar). On the link at phone size after them: search box 16,12; route bar 12,76;
+  panel 16,128; close button 44 x 44; no overlaps at laptop size; no page errors.
 - **Not proven:** the microphone on a real phone (speech recognition needs a person talking); saving a new place from the
   page with the second account's sign-in.
+- **Known and left:** while the search list is open during loading, the centre loading pill lies over one row of it.
 
 ### 10 Dec, night: the official message, the demo guides, and where they are
 - Official message (10 Dec) recorded in section 0.1: form by Sun 13 Dec; 10 + 5 minutes on Thu 17 Dec; the five topics.
@@ -454,3 +458,22 @@ Research pass with licences (links in the pass's table; summary):
   then starts with `anasrazy-namma-tour-3`). Deleting old trial folders needs the owner's word.
 - `tour publish` does not start by itself on a push to `round3/finale`; it is started by hand (`gh workflow run`).
 
+
+## For the owner (10 Dec, night)
+
+**For your approval**
+1. Rented GPU: build the run on a rented machine and try it first on Modal's free credit (needs your Modal sign-in from a
+   link in the Actions run). Nothing is paid until you have seen that run.
+2. One check of splat-transform's floater filter on a copy of the switch room (the only hole/floater tool found that is
+   free for commercial use and already in our toolchain).
+3. The speaker split in `docs/pitch/README.md` (Raj: capture; Suryansh: reconstruction and scale; Raiyan: live demo;
+   Faraz: opening, close, routing questions).
+4. Slides: eight, from the guides, with the charts.
+5. Still open from before: start with the fly-through or a still view; delete the empty Space `namma-tour-b`; replace the
+   research-only naming model; ask the organisers for a 20-minute return visit on 16 Dec for the AR clip.
+
+**For you to check**
+1. The new copy on your phone and laptop: tap Ask NAMMA, type a question, then use the microphone; search "door".
+2. Send the files in `docs/pitch/` to Faraz, Suryansh and Raj (they are not in git).
+3. The details form: each member, by Sunday 13 Dec.
+4. Still open from before: the exact taped scale; both viewer versions on an iPhone and an Android phone; the AR phone test.
