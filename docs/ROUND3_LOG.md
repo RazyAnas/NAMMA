@@ -509,6 +509,39 @@ as "could not route" and asked again.
 - **Not proven:** the voice on a real phone; the tour in another language (the translation call was not run); the guided
   walk on a tour with steps or several rooms.
 
+### 11 Dec, early: "stand out in gaussian splat terms" (owner): what the world has, checked 11 Dec
+**Owner:** the model itself must stand out: latest developments, generative, more realistic, far fewer floaters, motion blur
+gone; "research the problems and solutions and get the world's best solution".
+
+Two research passes (every row opened on its own page; nothing below was run by them). Full tables are in the session; the
+decisions they lead to:
+
+| Problem | Best that exists | Fits us in 4 days? | Decision |
+|---|---|---|---|
+| Exposure / colour flicker, blotchy flat walls | **PPISP** (NVIDIA, CVPR 2026, Apache-2.0, https://github.com/nv-tlabs/ppisp): a camera model in place of the colour grid. Published with gsplat as backend, PSNR vs the bilateral grid: 25.39 vs 23.06 (BilaRF), 27.97 vs 25.46 (Mip-NeRF 360), 24.36 vs 20.58 (Tanks and Temples) | Yes: a patch to our trainer | **Built** (`final/ppisp_patch.py`, kind `ppisp`); challenger run next |
+| Motion blur | BAD-Gaussians, 3dgs-deblur (both Apache) | No: both need an old nerfstudio stack and a different trainer; nothing plugs into gsplat. Per-frame deblur models score below the unprocessed input on real blur (arXiv 2612.10878, 7 Dec 2026) | Not taken. Blur is handled at capture (slow walk, light) and by frame choice |
+| Which frames to keep | Curation benchmark (SIGGRAPH Asia 2026 poster, gsplat 1.5.3, https://github.com/UpHash-Network/curation-3dgs-benchmark): choosing by sharpness LOWERED PSNR by 0.70 dB; "temporal coverage, not frame sharpness, predicts quality" | n/a | Our picker (sharpest of each time window, coverage kept) stays; it is not made stricter |
+| Floaters | splat-transform 3.13 `--filter-floaters` / `--filter-cluster` (MIT) | Yes, in the tour build | Trial 7 / 7b below |
+| Shimmer at a distance | `--antialiased` (in our gsplat) + the viewer's anti-aliasing (viewer 1.43+) | Yes, but the viewer must draw it the same way | Next, after PPISP is judged (one change at a time) |
+| Holes, unseen areas (generative) | Difix3D+ (takes a reference view; NVIDIA non-commercial), Fixer (commercial OK; our 30 Oct trial made walls blotchy), ArtiFixer (Jun 2026; research-only weights, 80 GB cards), GSFixer (no licence) | No: licence or memory | Not taken. Holes are closed at capture (tilted loops in the guide) |
+| World models | World Labs: Marble closes 8 Jan 2027; **Atlas API** (opened 12 Nov 2026): at most 64 still photos, 10 dollars free credit, its docs say it "invents areas outside the original images"; weights planned early 2027. Niantic Vega: general availability Jan 2027 | Not as our model: it is not a faithful copy of a real place | Could be one labelled comparison slide; needs the owner's account |
+| Other trainers | Faster-GS (Apache, CVPR 2026: 28.00 dB in 6 min on a 4090 with MCMC), LichtFeld Studio (GPL-3), Brush | Not in 4 days: other software stacks, no T4 numbers | Not taken |
+| Paid services | Polycam 30 dollars a month, Teleport from 30 dollars, Postshot (no export when free), KIRI 80 dollars a year; Scaniverse free with PLY export | Over the owner's budget, except Scaniverse | Scaniverse is a benchmark to beat, by the team's phone |
+| gsplat itself | No release after 1.5.3; `main` (1.6.0) has PPISP with MCMC, needs PyTorch 2.7+ and renamed flags | Risky in 4 days | Stay on 1.5.3 with PPISP patched in |
+
+**PPISP, how it was put in.** Copied from gsplat main's own trainer (commit 512d366: construction, optimizers, schedulers, the
+call with pixel centres, the loss), fitted to 1.5.3 as `final/ppisp_patch.py`, controller off, one camera. Off unless the
+variant kind has `ppisp`; without the package the run keeps the colour grid. Evaluation keeps `psnr` as the plain render (what
+the tour's viewer draws) and adds `isp_psnr` and the colour-corrected `cc_psnr`, so it can be compared like for like with the
+colour-grid twin. Tested here only as text: the patch applies once on top of our other patches and the result compiles;
+152 tests pass. **Not proven:** that it builds on Kaggle's T4 image, and what it does to our picture. The honest risk: the
+tour's viewer shows the splats without any camera model, so a learned tone curve could shift the tour's colours; `psnr`
+against `isp_psnr` in the run will show it.
+
+**Floater filter, trial 7 and 7b.** Trial 7 stopped at once: "filterFloaters requires a createDevice function (GPU
+voxelization)"; no copy was made. 7b runs the filter as its own pass on the runner's software Vulkan driver
+(`mesa-vulkan-drivers`), with splat-transform 3.13.1, and builds without the filter if no device answers.
+
 ## For the owner (10 Dec, night)
 
 **For your approval**
