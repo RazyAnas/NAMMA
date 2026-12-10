@@ -271,6 +271,23 @@ An audit by a separate agent that had not seen the code's history (24 screenshot
   the photo strip has no "you are here" mark; the 12 numbered hotspots have no labels.
 - **Not checked:** a real phone (notch, on-screen keyboard over the search box, landscape).
 
+### 10 Dec: two new copies of the switch room, both in the second account's Space
+Earlier tours were not touched. Both passed the live check (six spots 0.92-0.97, zoom 1.0, direction 0.0 deg) and both carry
+the scale (k = 1.107) and the build log. Measured with `cdp.mjs` on this laptop, not on a phone.
+- **`tour_r3ux` (folder ending `f0bc0`, GitHub run 48565577196):** the streamed model of trial 2 with today's page: loading
+  in the centre with a percentage, 8 pieces at once, the UX pass. Warm cache, laptop size: first picture 3.8-4.0 s, all detail
+  in after 15.5-19.1 s (trial 2 with the viewer's own limit: 42-81 s), 60 frames a second. The very first visits after
+  publishing were slower (6.7 s and 39-55 s): the files were not in the host's cache yet.
+- **`tour_r3v144` (folder ending `7b4ba`, run 48563075503):** the same model rebuilt with viewer 1.44.0 / engine 2.24.4 /
+  splat-transform 3.13.1. It builds, our page code works on it with no script error, the live check passes. Scene 81.7 MB
+  against 82.3 MB; viewer script 2.48 MB against 2.35 MB; first picture 4.8 s, all detail 23.8 s in the one warm run that
+  finished (one run returned nothing). No gain shows on this laptop, which is what the release notes predict: the gain
+  they report is on older iPhones. It has the page before the UX pass. **Not decided:** whether Day 1 uses 1.44; that needs a
+  real iPhone and a real Android phone side by side.
+- **Proves the two-account publish:** results and link files in the first account, tour folders in the second.
+- **Left behind by the token check:** an empty Space `namma-tour-b` in the second account (one small page). Deleting it
+  needs the owner's word.
+
 ### Things found that the team should know
 - The tour Spaces: `anasrazy/namma-tour` is full (1 GB); `namma-tour-2` holds about 700 MB of its 1 GB, about 270 MB of it
   trial copies from 26 Nov to 10 Dec. A hall tour on Day 1 may spill to a new Space (the code does that by itself, the link
