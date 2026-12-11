@@ -6,6 +6,9 @@ RUN.json: n         run counter: change it to start a run (0 = do nothing)
           source    dl3dv:auto | dl3dv:<scene hash> | dl3dv-video:<hash> | kaggle:<owner>/<dataset> (a video or frames already
                     on Kaggle) | hf:<owner>/<dataset>:<path of a video> (private HF dataset, e.g. the app's inbox)
           kaggle_user, env (overrides run.py settings, e.g. {"STEPS": "30000", "PREVIEW": "7000"})
+          backend   "modal": run the job on a rented card instead of Kaggle (gpu, hours, image: see big_gpu.py); the inputs
+                    are still taken from Kaggle datasets, the tour is built and published here as usual
+          runner_env  settings for the tour build on the runner (e.g. {"TOUR_FORMAT": "lod"})
 Secrets: KAGGLE_API_TOKEN (contents of ~/.kaggle/access_token), HF_TOKEN (write; "Agree" clicked on DL3DV/DL3DV-Benchmark)."""
 import glob, json, os, shutil, subprocess, sys, time
 V = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, V)
@@ -14,6 +17,9 @@ import kaggle_io                                                                
 KU = kaggle_io.account(cfg); KID = f"{KU}/{cfg.get('kernel', 'namma-v3')}"                      # inbox jobs: their own kernel
 if os.environ.get('COLLECT'): cfg['collect'] = True                                       # the workflow's follow-up jobs
 OUT = os.path.abspath('out'); T0 = time.time(); RUN = time.strftime('%Y%m%d-%H%M')
+BACKEND = cfg.get('backend', 'kaggle')                 # 'modal' (11 Dec): the same job on a rented card (v3/big_gpu.py, v3/modal_app.py)
+MRUN = str(cfg.get('modal_run') or RUN)                # its name on the Modal volume ("collect" names the earlier run to fetch)
+os.environ.update({k: str(v) for k, v in cfg.get('runner_env', {}).items()})   # settings of the tour build on this runner
 
 def say(*a): print(f'[{(time.time() - T0) / 60:5.1f} min]', *a, flush=True)
 
@@ -42,7 +48,8 @@ if not cfg.get('n'): say('RUN.json n = 0: nothing to do'); sys.exit(0)
 assert os.environ.get('KAGGLE_API_TOKEN'), 'add the repository secret KAGGLE_API_TOKEN (contents of ~/.kaggle/access_token)'
 src = cfg['source']; env = dict(cfg.get('env', {})); info = dict(source=src, github_run=RUN)
 if cfg.get('collect'):                         # only wait for the version already on Kaggle and collect it (e.g. after a cancelled run)
-    say('collect only: no new Kaggle version'); t_push = 0
+    say('collect only: no new Kaggle version'); t_push = 0; s = 'complete'
+    if BACKEND == 'modal': assert cfg.get('modal_run'), 'collect on Modal: name the run to fetch in "modal_run"'
 else:
     if src.startswith('dl3dv:'):
         tok = os.environ.get('HF_TOKEN'); assert tok, 'add the repository secret HF_TOKEN (after clicking Agree on DL3DV/DL3DV-Benchmark)'
@@ -163,24 +170,30 @@ else:
         datasets = list(datasets) + [WDS]; say('camera-solve weights: the copy on Kaggle is attached')
     except Exception as e: say('camera-solve weights: no copy on Kaggle (the job downloads them itself):', str(e)[:160])
 
-    if cfg.get('only_if_idle'):                # never beside another of the owner's Kaggle jobs (one GPU session at a time)
+    if BACKEND == 'modal':                     # the rented card: stage the same inputs, run, wait (the log streams here)
+        import big_gpu
+        t_push = time.time(); stage('training')
+        s = big_gpu.run(cfg, env, datasets, f'{KU}/{src[6:]}' if src.startswith('reuse:') else '', MRUN, kg, say)
+    if BACKEND != 'modal' and cfg.get('only_if_idle'):   # never beside another of the owner's Kaggle jobs (one GPU session at a time)
         b = kaggle_io.busy(KU, say)
         if b: sys.exit(f'another Kaggle job is running or queued ({b}): nothing started. Push again when it has finished.')
-    # the Kaggle job = v3/run.py with these settings in front, plus the input dataset
-    os.makedirs('kern', exist_ok=True)
-    meta = json.load(open(f'{V}/kernel-metadata.json')); meta.update(id=KID, title=KID.split('/')[1], dataset_sources=datasets)
-    meta['kernel_sources'] = [k for k in meta.get('kernel_sources', []) if k.startswith(KU + '/')]   # another account's build cache: not usable
-    if src.startswith('reuse:'):
-        assert f'{KU}/{src[6:]}' != KID, 'reuse: the job must not overwrite the run it reuses (use another kernel name)'
-        meta['kernel_sources'].append(f'{KU}/{src[6:]}')
-    json.dump(meta, open('kern/kernel-metadata.json', 'w'))
-    code = open(f'{V}/run.py').read(); first = 'import glob, json, os, shutil, subprocess, sys, time\n'; assert first in code
-    code = code.replace(first, first + f'os.environ.update({json.dumps(env)})  # set by gh_run.py\n', 1)
-    open('kern/run.py', 'w').write(code); say('job settings', env, 'inputs', datasets)
-    say(kg('kernels', 'push', '-p', 'kern')[1][-400:]); t_push = time.time(); stage('training')
+    if BACKEND != 'modal':
+        # the Kaggle job = v3/run.py with these settings in front, plus the input dataset
+        os.makedirs('kern', exist_ok=True)
+        meta = json.load(open(f'{V}/kernel-metadata.json')); meta.update(id=KID, title=KID.split('/')[1], dataset_sources=datasets)
+        meta['kernel_sources'] = [k for k in meta.get('kernel_sources', []) if k.startswith(KU + '/')]   # another account's build cache: not usable
+        if src.startswith('reuse:'):
+            assert f'{KU}/{src[6:]}' != KID, 'reuse: the job must not overwrite the run it reuses (use another kernel name)'
+            meta['kernel_sources'].append(f'{KU}/{src[6:]}')
+        json.dump(meta, open('kern/kernel-metadata.json', 'w'))
+        code = open(f'{V}/run.py').read(); first = 'import glob, json, os, shutil, subprocess, sys, time\n'; assert first in code
+        code = code.replace(first, first + f'os.environ.update({json.dumps(env)})  # set by gh_run.py\n', 1)
+        open('kern/run.py', 'w').write(code); say('job settings', env, 'inputs', datasets)
+        say(kg('kernels', 'push', '-p', 'kern')[1][-400:]); t_push = time.time(); stage('training')
 
-seen, last, s = False, '', ''
-while time.time() - T0 < 345 * 60:
+seen, last = False, ''
+if BACKEND != 'modal': s = ''                          # Kaggle: the status is polled below; Modal: big_gpu.run has already waited
+while BACKEND != 'modal' and time.time() - T0 < 345 * 60:
     time.sleep(60); rc, s = kg('kernels', 'status', KID, check=False); s = s.lower()
     if rc: say('status check failed:', s[-150:]); continue
     if s != last: say('status:', s[-100:]); last = s
@@ -189,7 +202,7 @@ while time.time() - T0 < 345 * 60:
     if 'complete' in s and (seen or time.time() - t_push > 900): break                    # (the previous version also reads 'complete')
 ok = 'complete' in s
 LATE = 240                                              # minutes; only in workflows with a follow-up job (they set COLLECT). Run 4 (10 Dec) came back after 308 min (115 of them in Kaggle's
-if ok and os.environ.get('COLLECT') == '' and os.environ.get('GITHUB_OUTPUT') and time.time() - T0 > LATE * 60:   # queue) and its tour build was cut
+if ok and BACKEND != 'modal' and os.environ.get('COLLECT') == '' and os.environ.get('GITHUB_OUTPUT') and time.time() - T0 > LATE * 60:   # queue) and its tour build was cut
     say(f'finished on Kaggle after {(time.time() - T0) / 60:.0f} min: results and tour are left to the next job, which has a full 6 hours')
     open(os.environ['GITHUB_OUTPUT'], 'a').write('still_running=true\n'); sys.exit(0)
 if 'running' in s or 'queued' in s:                     # longer than one GitHub job (6 h): the workflow's next job collects it
@@ -197,7 +210,11 @@ if 'running' in s or 'queued' in s:                     # longer than one GitHub
     if os.environ.get('GITHUB_OUTPUT'): open(os.environ['GITHUB_OUTPUT'], 'a').write('still_running=true\n')
     sys.exit(0)
 
-os.makedirs(OUT, exist_ok=True); kg('kernels', 'output', KID, '-p', OUT, '-o', '--page-size', '200', check=False)
+os.makedirs(OUT, exist_ok=True)
+if BACKEND == 'modal':
+    import big_gpu
+    if not big_gpu.fetch(MRUN, OUT, say) and ok: ok, s = False, 'the Modal job was cut off before its end (no done.json)'
+else: kg('kernels', 'output', KID, '-p', OUT, '-o', '--page-size', '200', check=False)
 json.dump(info, open(f'{OUT}/github_run.json', 'w'))
 for f in ['sfm_report.json', 'precheck.json', 'v3_summary.json', 'preview/metrics.json', 'full/metrics.json', 'budget.json', 'dense_report.json',
           'speed_bench.json', 'speed_report.json']:
@@ -279,6 +296,6 @@ if cfg.get('env', {}).get('PREP_ONLY') == '1':                                  
 elif cfg.get('env', {}).get('SPEED') == '1':                                         # speed check: a report, no deliverable model
     if ok and not os.path.exists(f'{OUT}/speed_report.json'): ok, s = False, 'complete, but no speed_report.json'
 elif ok and not os.path.exists(f'{OUT}/full/metrics.json'): ok, s = False, 'complete, but no full model (metrics.json missing)'
-if not ok: stage('failed', reason=f'Kaggle job ended with: {s[-200:]}')
+if not ok: stage('failed', reason=f'the GPU job ended with: {s[-200:]}')
 elif os.environ.get('INBOX_JOB') and not os.path.exists('tour_url.txt'): stage('failed', reason='no tour was published (see the GitHub log)')
-sys.exit(0 if ok else f'Kaggle job ended with: {s[-200:]}')
+sys.exit(0 if ok else f'the GPU job ended with: {s[-200:]}')

@@ -55,6 +55,8 @@ EX = f'{W}/gsplat/examples'
 
 # training dependencies install in the background while the cameras are solved (system Python; the SfM venv is separate because
 # simple_trainer needs a pycolmap fork that clashes with the official pycolmap hloc uses)
+ARCH = os.environ.get('CUDA_ARCH') or '7.5'     # the CUDA kernels compiled here are built for this GPU: 7.5 = Kaggle's T4; a rented
+                                                # card sets its own (v3/modal_app.py: 8.0 for an A100, 8.9 for an L40S, 9.0 for an H100)
 PKGS = 'ninja gsplat==1.5.3 viser tyro "torchmetrics[image]" tensorboard tensorly scikit-learn "imageio[ffmpeg]" pyyaml matplotlib splines plyfile scikit-image trimesh'
 deps = (f'git clone -q --depth 1 -b v1.5.3 https://github.com/nerfstudio-project/gsplat {W}/gsplat; '
         # a regular package, else Kaggle's preinstalled Hugging Face `datasets` hides examples/datasets (run 1 died on this)
@@ -66,10 +68,10 @@ deps = (f'git clone -q --depth 1 -b v1.5.3 https://github.com/nerfstudio-project
         # the fork predates numpy 2: np.uint64(-1) overflows there
         # (located without importing it, since the import itself is what overflows)
         'sed -i "s/np.uint64(-1)/np.uint64(np.iinfo(np.uint64).max)/" $(python -c "import importlib.util as u; print(u.find_spec(\'pycolmap\').submodule_search_locations[0])")/scene_manager.py; '
-        'TORCH_CUDA_ARCH_LIST=7.5 pip install -q --no-build-isolation "git+https://github.com/rahul-goel/fused-ssim@328dc9836f513d00c4b5bc38fe30478b4435cbb5" '
+        f'TORCH_CUDA_ARCH_LIST={ARCH} pip install -q --no-build-isolation "git+https://github.com/rahul-goel/fused-ssim@328dc9836f513d00c4b5bc38fe30478b4435cbb5" '
         '|| echo "fused-ssim did not build"')
 if os.environ.get('FAST_DEPS') == '1':      # fast recipe (26 Nov): the fused colour grid (MIT; the plain grid's maths in one CUDA kernel)
-    deps += ('; TORCH_CUDA_ARCH_LIST=7.5 pip install -q --no-build-isolation '
+    deps += (f'; TORCH_CUDA_ARCH_LIST={ARCH} pip install -q --no-build-isolation '
              '"git+https://github.com/harry7557558/fused-bilagrid@3bd774b644c3194225a5a0ddf46157092511ba3d" || echo "fused-bilagrid did not build"')
 if os.environ.get('FAST') == '1' and not glob.glob('/kaggle/input/**/gsplat_ext.tgz', recursive=True):
     # no stored build of gsplat's CUDA code (speed run 1: 322 s of compiling AFTER the camera solve): compile it here, behind the
@@ -307,7 +309,7 @@ if os.environ.get('FAST_DEPS') == '1': say('fused colour grid:', 'installed' if 
 import ppisp_patch                                                                      # kind 'ppisp' (11 Dec): PPISP instead of the colour grid
 PPISP_ON = False
 if 'ppisp' in (os.environ.get('VARIANTS') or '') + (os.environ.get('FAST_KIND') or '') + (os.environ.get('BENCH') or ''):
-    sh(f'TORCH_CUDA_ARCH_LIST=7.5 pip install -q --no-build-isolation "{ppisp_patch.PIP}" 2>&1 | tail -3')   # compiles one CUDA kernel
+    sh(f'TORCH_CUDA_ARCH_LIST={ARCH} pip install -q --no-build-isolation "{ppisp_patch.PIP}" 2>&1 | tail -3')   # compiles one CUDA kernel
     PPISP_ON = sh('python -c "from ppisp import PPISP, PPISPConfig"') == 0 and bool(ppisp_patch.patch(f'{EX}/simple_trainer.py'))
     say('PPISP (camera model instead of the colour grid):', 'installed and patched in' if PPISP_ON else 'NOT available (the colour grid is used)')
 fast_patch.PPISP_OK = PPISP_ON
