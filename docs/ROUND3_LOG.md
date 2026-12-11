@@ -887,3 +887,24 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   wider body and a small step limit; furniture from a photo = TRELLIS offline only.
 - **Gameable avatars:** closed editor; nothing for us.
 
+### 12 Dec (night): building from the papers
+- **Owner:** "but research papers are there u can copy from that."
+- **What can be built from a paper's text alone, and what cannot:**
+  - Sample&Fuse's learned blender needs its weights (trained on 8,358 DL3DV scenes, bf16, H100); not reproducible in days. Its
+    training-free core (sample a surface point per pixel, read colour from the nearest real photos with an occlusion check,
+    blend by ray angle) is classical image-based rendering (unstructured lumigraph, 2001) and is now built: below.
+  - GeoFix: learned on Depth Anything 3 features; no weights. Not reproducible.
+  - STRinGS (text-first training) is a training procedure, so it can be ported; it needs text masks per frame. Next.
+- **Built (commit 51605fe), real-photo detail layer:** `final/photo_overlay.js` + `make_tour.photos()`.
+  - The tour carries every filmed frame (photos/, 1280 px, JPEG 80) and photos.json (intrinsics, each camera in room metres).
+  - When the camera rests 0.35 s, a WebGL2 canvas under all controls projects the room mesh's surface (collision.glb) into the
+    3 nearest frames facing the same way, drops points another surface hides from that frame (each frame's own mesh depth),
+    blends by ray angle (Gaussian, 0.05 rad) and fades in; any move hides it at once. A "Real photo" chip says so and turns it off.
+  - Checked locally (switch-room copy, six real spot frames at 240 px as test photos): walls, door and window line up; a ghost on
+    the right panel comes from the test cameras (fov from settings, no roll), not from real intrinsics. 0.12 rad gave ghosts
+    from a second frame; 0.05 does not. Not yet checked with full-size frames or on a phone.
+  - Tests: tests/v3/test_tour_photos.py (projection convention, files, page injection).
+- **Quick fixes (commit 735da26):** the chooser ranks by the plain score (what the tour shows); the quality preset sets
+  FAST_SPV 77 (steps per training view; FAST_STEPS is the floor).
+- **Fast run 7 queued** (behind run 6 on the first account): the switch room, quality preset, first tour with photos.
+
