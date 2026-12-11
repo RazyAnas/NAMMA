@@ -188,6 +188,10 @@ while time.time() - T0 < 345 * 60:
     if 'error' in s or 'cancel' in s: break
     if 'complete' in s and (seen or time.time() - t_push > 900): break                    # (the previous version also reads 'complete')
 ok = 'complete' in s
+LATE = 240                                              # minutes; only in workflows with a follow-up job (they set COLLECT). Run 4 (10 Dec) came back after 308 min (115 of them in Kaggle's
+if ok and os.environ.get('COLLECT') == '' and os.environ.get('GITHUB_OUTPUT') and time.time() - T0 > LATE * 60:   # queue) and its tour build was cut
+    say(f'finished on Kaggle after {(time.time() - T0) / 60:.0f} min: results and tour are left to the next job, which has a full 6 hours')
+    open(os.environ['GITHUB_OUTPUT'], 'a').write('still_running=true\n'); sys.exit(0)
 if 'running' in s or 'queued' in s:                     # longer than one GitHub job (6 h): the workflow's next job collects it
     say('still running on Kaggle after', round((time.time() - T0) / 60), 'min: the next job collects it'); stage('training', note='still training')
     if os.environ.get('GITHUB_OUTPUT'): open(os.environ['GITHUB_OUTPUT'], 'a').write('still_running=true\n')
@@ -229,6 +233,8 @@ def tour_step():
     run(f'python {FIN}/make_tour.py plan {T}/gsplat/examples {data} {OUT} {OUT}/tour')
     # clean-up without training (final/solidify.py): drop splats no training view shows (run 4: 27 %, run 6: 59 %, both 0.00 dB)
     try:
+        left = 345 - (time.time() - T0) / 60 - 45                                             # minutes for the view pass: what is left of the job, less the build and publish
+        os.environ['SOLID_MAX_MIN'] = str(max(1, round(min(left, 150))))
         run(f'cd {T}/gsplat/examples && SOLID_ONLY_CLEAN=1 PYTHONPATH={T}/gsplat/examples:{FIN}:$PYTHONPATH python {FIN}/solidify.py {data} {OUT}/full/model.ply {OUT}/solid 480 3')
         os.environ['TOUR_MODEL'] = 'solid/clean.ply'
     except Exception as e: say('clean-up failed, the tour uses the trained model as is:', str(e)[:200])

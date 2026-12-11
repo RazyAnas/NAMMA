@@ -513,6 +513,14 @@ while running:
     if time.time() - last > 300: last = time.time(); [say(j['name'], progress(j), f'| {CLK.left_h():.1f} h left') for j in running]
 
 S = {n: json.load(open(f'{O}/{n}/metrics.json')) for n in [v[0] for v in VARIANTS] if os.path.exists(f'{O}/{n}/metrics.json')}
+for n_ in list(S):                               # 11 Dec: how many splats the trainer threw away and re-placed at its last refresh.
+    try:                                         # Healthy runs: under 1 % (run 4's preview 0.7 %). Run 4's 2 M splat model: 42 %,
+        import re                                # and it scored 2.3 dB below the preview: more splats than the pictures could hold.
+        moved = re.findall(r'Relocated (\d+) GSs', open(f'{O}/{n_}/train.log', errors='ignore').read())
+        if moved and S[n_].get('splats'):
+            S[n_]['churn'] = round(int(moved[-1]) / S[n_]['splats'], 3)
+            if S[n_]['churn'] > 0.05: say(f"WARNING {n_}: {S[n_]['churn']:.0%} of the splats were re-placed at the last refresh: the splat cap is too high for these frames")
+    except Exception as e: say('churn not read:', type(e).__name__, str(e)[:100])
 if TIMES:                                        # minutes of pure training per model, beside its held-out scores
     keys = ('heldout_psnr_exposure_fair', 'heldout_ssim_exposure_fair', 'heldout_psnr', 'heldout_ssim', 'heldout_lpips', 'needle_fraction', 'pass')
     runs = {n: dict(t, **{k: S.get(n, {}).get(k) for k in keys}) for n, t in TIMES.items()}
@@ -520,14 +528,15 @@ if TIMES:                                        # minutes of pure training per 
                    reference=os.environ.get('SPEED_REF', '')), open(f'{O}/speed_report.json', 'w'), indent=1)
     push(f'{O}/speed_report.json', 'speed_report.json'); say('SPEED REPORT', json.dumps(runs))
 BEST = 'full'                                    # CHALLENGER: the alternative replaces full only if it is clearly better on the
-if 'challenger' in S and 'full' in S:            # held-out frames (exposure-fair PSNR + 0.2 dB, LPIPS not worse); both stay on HF
-    q = lambda m: (m.get('heldout_psnr_exposure_fair') or m.get('heldout_psnr') or 0, -(m.get('heldout_lpips') or 9))
-    a, b = q(S['full']), q(S['challenger']); win = b[0] >= a[0] + 0.2 and b[1] >= a[1]
-    say(f"challenger ({os.environ.get('CHALLENGER')}): {b[0]} dB vs full {a[0]} dB ->", 'it replaces full' if win else 'full stays')
-    S['challenger_won'] = bool(win)
+q = lambda m: (m.get('heldout_psnr_exposure_fair') or m.get('heldout_psnr') or 0, -(m.get('heldout_lpips') or 9))
+for alt in ('challenger', 'preview'):            # held-out frames (exposure-fair PSNR + 0.2 dB, LPIPS not worse); both stay on HF.
+    if alt not in S or 'full' not in S or BEST != 'full': continue     # 11 Dec: the preview too. Timing run 4's 2 M splat model
+    a, b = q(S['full']), q(S[alt]); win = b[0] >= a[0] + 0.2 and b[1] >= a[1]   # scored 23.73 dB, its 1 M splat preview 26.02, and
+    say(f"{alt}: {b[0]} dB vs full {a[0]} dB ->", 'it replaces full' if win else 'full stays')   # the tour was built from the worse one
+    S[alt + '_won'] = bool(win)
     if win:
-        os.rename(f'{O}/full', f'{O}/full_base'); os.rename(f'{O}/challenger', f'{O}/full'); BEST = 'challenger'
-        S['full_base'], S['full'] = S['full'], S.pop('challenger')
+        os.rename(f'{O}/full', f'{O}/full_base'); os.rename(f'{O}/{alt}', f'{O}/full'); BEST = alt
+        S['full_base'], S['full'] = S['full'], S.pop(alt)
 # what still fits before the deadline: QA is done; the mesh on the finest grid its predicted time allows (budget.mesh_minutes),
 # after the object layer's share if that was asked for (else the tour walks on the room box, make_tour.room_collision)
 NIMG = len(os.listdir(f'{D}/images'))

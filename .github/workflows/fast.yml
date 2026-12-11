@@ -20,7 +20,11 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 358
-    steps:
+    env:
+      COLLECT: ""
+    outputs:
+      still_running: ${{ steps.go.outputs.still_running }}
+    steps: &steps
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
@@ -36,11 +40,12 @@ jobs:
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           python -m pytest -q --confcutdir=tests/v3 tests/v3/test_fast.py -p no:cacheprovider
       - name: Kaggle job (push -> wait -> outputs)
+        id: go
         run: python colab/real_scenes/v3/gh_run.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fast-out
+          name: fast-out-${{ github.job }}
           path: |
             out/*.json
             out/*.log
@@ -50,3 +55,23 @@ jobs:
             out/*/train.log
             out/tour/tour.json
           if-no-files-found: ignore
+  # 11 Dec: timing run 4 came back from Kaggle after 308 min (115 of them in the queue) and its tour build was cut off by the
+  # 6-hour limit. A job that is still on Kaggle, or comes back after 4 hours, is collected here with a fresh 6 hours.
+  collect1:
+    needs: run
+    if: needs.run.outputs.still_running == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      COLLECT: "1"
+    outputs:
+      still_running: ${{ steps.go.outputs.still_running }}
+    steps: *steps
+  collect2:
+    needs: collect1
+    if: needs.collect1.outputs.still_running == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      COLLECT: "1"
+    steps: *steps
