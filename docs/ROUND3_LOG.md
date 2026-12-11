@@ -634,6 +634,20 @@ the name was wrong in `CLAUDE.md`, `docs/HANDOFF_V3.md`, this log and the old gu
 - **Not checked:** nobody on the team has read it yet; the 52 yellow marks wait for the venue's numbers and the phone
   tests. The six old `.md` guides are still in `docs/pitch/`; the PDF replaces them.
 
+### 11 Dec: what the other finalists' public code has, checked today
+Owner: "whatever we have did i dont find something extra ordinary what others might not have done". Checked with GitHub
+code search across 13 finalists' public repositories (the search is the legacy one and can miss files, so "0" means
+"none found", not "none exists").
+- **Found in none of the 13:** an assistant that calls tools (`functionDeclarations`, `tool_calls`, `openai`: 0; one repo
+  mentions Groq, one Gemini), a guided tour (0), an open interface for other apps or AI agents (`modelcontextprotocol`: 0).
+- **Found in one each:** speech output (ADarcside), speech input (atharv-namdeo), Hindi voice (ADarcside).
+- **Found in most:** WebXR AR (9 of 13), a measure tool (9 of 13), sharing (2), offline cache (2).
+- **This week:** StarDust added on 11 Dec AR directions on phones, automatic place detection with an editor, Hinglish
+  search and place photos; on 9 Dec a finale venue pipeline. Team Matrix added AR for a hallway and an opening reveal on
+  8 Dec. Ply's last commits are 7 Dec (printed anchor sheets, coverage map in the capture app).
+- **Reading (mine):** our only items no rival shows are the acting voice assistant and the guided tour, and rivals close
+  such gaps in days. No floor-scale tour of ours exists yet (run 4 failed, run 5 running), and that is 40 % of the score.
+
 ## For the owner (10 Dec, night)
 
 **For your approval**
