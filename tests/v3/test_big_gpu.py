@@ -28,16 +28,17 @@ def test_box_makes_the_machine_look_like_kaggle(tmp_path):
     code = modal_app.FIRST + textwrap.dedent(f'''
         K = {str(kag)!r}
         assert os.path.exists(K + '/input/namma-in-x/video.mp4') and os.getcwd() == os.path.realpath(K + '/temp'), os.getcwd()
-        json.dump(dict(arch=os.environ['CUDA_ARCH'], long=os.environ['LONG']), open(K + '/working/seen.json', 'w'))
+        json.dump(dict(arch=os.environ['CUDA_ARCH'], long=os.environ['LONG'], dl=os.environ.get('DEADLINE_H')), open(K + '/working/seen.json', 'w'))
         sys.exit(int(os.environ.get('RC', 0)))
     ''')
-    rc = modal_app.box('r1', {'LONG': '2880'}, code, gpu='A100-80GB', root=str(vol), kaggle=str(kag))
+    rc = modal_app.box('r1', {'LONG': '2880'}, code, gpu='A100-80GB', root=str(vol), kaggle=str(kag), hours=4)
     out = vol / 'out' / 'r1'
-    assert rc == 0 and json.load(open(out / 'seen.json')) == dict(arch='8.0', long='2880')
+    assert rc == 0 and json.load(open(out / 'seen.json')) == dict(arch='8.0', long='2880', dl='3.7')   # run.py's deadline inside Modal's
     d = json.load(open(out / 'done.json')); assert d['rc'] == 0 and d['cuda_arch'] == '8.0' and d['gpu'] == 'A100-80GB'
     assert os.path.islink(kag / 'working') and not (out / 'old').exists()
     rc = modal_app.box('r1', {'LONG': '2880', 'RC': '3', 'CUDA_ARCH': '9.0'}, code, gpu='A100-80GB', root=str(vol), kaggle=str(kag))
-    assert rc == 3 and json.load(open(out / 'done.json'))['rc'] == 3 and json.load(open(out / 'seen.json'))['arch'] == '9.0'   # a failed job still reports
+    assert rc == 3 and json.load(open(out / 'done.json'))['rc'] == 3 and json.load(open(out / 'seen.json'))['arch'] == '9.0'
+    assert json.load(open(out / 'seen.json'))['dl'] is None                                    # no limit given: run.py keeps its own   # a failed job still reports
 
 
 def fake_kg(log, sparse=True):

@@ -45,12 +45,13 @@ def link(path, target):
     os.symlink(target, path)
 
 
-def box(run, env, code, gpu='', root=ROOT, kaggle='/kaggle', python=sys.executable, call=subprocess.call):
+def box(run, env, code, gpu='', root=ROOT, kaggle='/kaggle', python=sys.executable, call=subprocess.call, hours=None):
     """Run one job in this machine as if it were a Kaggle session. Returns run.py's exit code; done.json in the outputs says
     how it ended, so the collector can tell a finished run from one that was cut off."""
     out = f'{root}/out/{run}'; t0 = time.time()
     link(f'{kaggle}/input', f'{root}/in/{run}'); link(f'{kaggle}/working', out); os.makedirs(f'{kaggle}/temp', exist_ok=True)
     env = dict(env); a = env.get('CUDA_ARCH') or arch(gpu)
+    if hours and 'DEADLINE_H' not in env: env['DEADLINE_H'] = str(round(max(0.5, float(hours) - 0.3), 2))   # run.py plans its stages in this
     if a: env['CUDA_ARCH'] = a
     open(f'{kaggle}/temp/run.py', 'w').write(prelude(code, env))
     print(f'[box] run {run}: card {gpu or "?"}, CUDA arch {a or "default"}, inputs {sorted(os.listdir(f"{kaggle}/input"))}', flush=True)
@@ -78,7 +79,7 @@ if modal is not None:
 
     @app.function(image=image, gpu=GPU, timeout=int(HOURS * 3600), volumes={ROOT: vol}, cpu=12.0, memory=65536)
     def train(run: str, env: dict, code: str, gpu: str = '') -> int:
-        try: return box(run, env, code, gpu)
+        try: return box(run, env, code, gpu, hours=HOURS)                # run.py's own clock ends before Modal's limit
         finally: vol.commit()                                          # the outputs so far are kept even if the job failed
 
     @app.local_entrypoint()
