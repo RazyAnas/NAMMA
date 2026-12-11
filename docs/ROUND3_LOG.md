@@ -743,6 +743,19 @@ spoken turn-by-turn and shared voice exist at NoGrass. The full-size training id
 accuracy number. The rented card (full frames, more splats), Gemini places and the taped-scale sheet are aimed at exactly
 these three.
 
+### 11 Dec: "why a fixed number of splats?" (owner), answered from the sources
+- More splats helped in every published measurement, with shrinking gains: gsplat MCMC on an indoor scene, 1/2/3 M splats
+  = 32.01/32.34/32.40 dB; a 4K study kept gaining up to 40 M. No study finds a point where adding splats stops helping.
+- Methods that pick the count themselves exist (Perceptual-GS, DashGaussian, Improved-GS), but none is in gsplat, most are
+  non-commercial, and the pruning ones lose 0.2-0.7 dB. gsplat's own adaptive mode scored below MCMC at 2-3 M.
+- Early stopping is not accepted practice for splats: every reference trainer runs a fixed schedule, because the learning
+  rate decays over exactly the planned steps; gsplat still gains 27.21 -> 28.95 dB from 7k to 30k steps.
+- So: a fixed cap sized to the card and the viewer (4 M for a room, at most 6 M on gsplat 1.5.3, where 8 M+ crashes),
+  steps scaled by frames (30,000 x frames / 300), and the held-out frames used to compare finished runs.
+- Also from the research: a colour grid can cost 2.2 dB on views away from the filmed path (PPISP paper); run 5 tests PPISP
+  on our footage. `--app-opt` must stay off (gsplat's export drops view-dependent colour with it). `BIGRUN.json` now holds
+  these settings (n = 0).
+
 ## For the owner (10 Dec, night)
 
 **For your approval**

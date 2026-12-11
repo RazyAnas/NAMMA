@@ -2,7 +2,7 @@
  "n": 0,
  "backend": "modal",
  "gpu": "A100-80GB",
- "hours": 4,
+ "hours": 4.5,
  "source": "dl3dv-video:389a460ca1995e0658e85fe8e6b520b4e88b370cd6710dfe728b1564bba31aee",
  "env": {
   "NAMMA_REF": "round3/finale",
@@ -12,12 +12,12 @@
   "FAST_FRAMES": "420",
   "LONG": "2880",
   "OBJECTS": "0",
-  "VARIANTS": "[[\"full\", 40000, 4000000, \"fbg+dense+prior\"]]"
+  "VARIANTS": "[[\"full\", 42000, 4000000, \"fbg+dense+prior\"]]"
  },
  "runner_env": {
   "TOUR_FORMAT": "lod"
  },
  "scene": "the 37 m2 test room of runs 4 and 6 (DL3DV-Benchmark #44, its original 4K phone video; non-commercial data, testing only)",
  "how": "set n to a new number and push to round3/finale: .github/workflows/big.yml -> gh_run.py (backend modal) -> big_gpu.py -> modal_app.py -> v3/run.py. Needs the repository secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET.",
- "note": "NOT STARTED (n = 0). Draft of the first full-resolution run (11 Dec): the switch room's quality recipe (dense start, needle guard, fused colour grid) at 2,880 px instead of 1,440 and with a 4 M splat cap instead of 1.5 M, on an 80 GB card. Baseline to compare with: run 4 of the same room, 1,440 px, 1.5 M splats, on a T4. The steps, cap and flags are to be replaced by the recipe research's proven settings before n is changed. Hours: 4 on the card (run.py stops its own stages 0.3 h before), so the GitHub job (6 h) keeps time to build and publish the tour."
+ "note": "NOT STARTED (n = 0). First full-resolution run (11 Dec), settings from the recipe research of 11 Dec: MCMC with a fixed cap and a fixed schedule (no published evidence for early stopping of 3DGS; the learning rate decays over exactly max_steps). Cap 4 M: indoor gains continue past 3 M (gsplat MCMC on Mip-NeRF 360 Room: 1/2/3 M = 32.01/32.34/32.40 dB), it stays under the 6 M limit with no relocation crash on gsplat 1.5.3 (issue #1040), and matches the viewer's default desktop budget. Steps 42,000 = 30,000 x 420 frames / 300 (LichtFeld's scaling). 2,880 px is not proven better for phone video; this run is what shows it, against run 4 of the same room (1,440 px, 1.5 M, T4). No --antialiased: the tour's viewer (1.42) has no anti-aliasing switch, and training and viewing must match. Colour grid kept until run 5 compares it with PPISP. Hours 4.5 on the card (run.py stops 0.3 h before), so the 6-hour GitHub job keeps time for the tour."
 }
