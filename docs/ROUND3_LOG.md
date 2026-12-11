@@ -868,3 +868,22 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   (Web Speech API + Gemini place names; studies favour one landmark per step); loops back to the start while filming; IMDF
   export of places (pitch only). Its printed start marker is dropped: the owner rules out printing.
 
+### 11 Dec (night): links the owner sent, read at the source
+- **Sample&Fuse** (Amazon, arXiv 2612.13496, 8 Dec): pulls colour from up to 3 nearby real photos into each render, +3.0 dB on
+  sparse feed-forward scenes. No code or weights; runs per frame on a server GPU; never tested on dense per-scene models. Not
+  usable. The idea (borrow sharp colour from the nearest real frame) is what the photo-true view does in the browser.
+- **GeoFix** (arXiv 2612.08438): repairs sparse-view renders; code "coming soon"; 2.3-5.7 s per view. Not usable.
+- **4K4World** (arXiv 2612.01299, Yuan Liu's post): 4K splats in ~2 s from 3-9 front-facing photos (yaw within +-35 deg);
+  code CC BY-NC, weights MIT; ~20 GB VRAM. Cannot rebuild a room walk; at most a side demo of one wall.
+- **EA PERF-GS** (BSD-3, Vulkan/D3D12, no CUDA): Mip-NeRF 360 28.23 dB in 123 s on an RTX 4090; no MCMC; T4/Kaggle Vulkan
+  unverified. Only released fast trainer in the list; would need a smoke test.
+- **Kopanas CUDA kernels** (Oct 2026): 10.5x is the raster stage only; whole training 3.4-5.6x; A100 only; no repo. Not usable.
+- **Power Foam** (Apache-2.0): 28.91 dB vs 3DGS-MCMC 29.55 on Mip-NeRF 360; no web viewer. Not usable.
+- **Tesla Reality View** (FSD v15, 21 Nov): closed; a learned model trained on fleet data. Open live splatting (MonoGS ~10 fps
+  on a 4090) is below offline quality. Not usable.
+- **Interior tour by Leo Mallet (GOSPL capture, PlayCanvas):** no live link or code. Its parts exist openly:
+  moving sun = PlayCanvas GsplatRelighting (lights a stand-in mesh, multiplies onto splats; our viewer 1.42 bundles engine
+  2.23.3); wall colour / hide furniture = splat selection + the gsplatModifyVS shader hook; wheelchair check = walk grid with a
+  wider body and a small step limit; furniture from a photo = TRELLIS offline only.
+- **Gameable avatars:** closed editor; nothing for us.
+
