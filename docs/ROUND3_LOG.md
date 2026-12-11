@@ -756,6 +756,25 @@ these three.
   on our footage. `--app-opt` must stay off (gsplat's export drops view-dependent colour with it). `BIGRUN.json` now holds
   these settings (n = 0).
 
+### 11 Dec: run 5 (same house test video, same frames and cameras as run 4): PPISP against the colour grid
+GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-minute queue; tour built and published
+(public Space, random folder; link in the private results dataset). 113 held-out views, 787 training views.
+
+| Model (28,000 steps, 1.5 M, dense start, room prior) | Held-out PSNR (what the tour shows) | Exposure-fair PSNR | SSIM | LPIPS | Needles |
+|---|---|---|---|---|---|
+| Colour grid (`full`) | 22.68 | 25.37 | 0.903 | 0.236 | 0.5 % |
+| PPISP (`ppisp`) | 20.76 | **27.28** | 0.883 / 0.914 fair | 0.233 | 0.5 % |
+| Run 4 preview (7,000 steps, 1 M), for comparison | 26.02 | not logged here | 0.906 | | 2.7 % |
+
+- **Needles fixed at this scale:** 24 % in run 4's 2 M model, 0.5 % now (the guard and 1.5 M cap work).
+- **PPISP:** the best detail ever measured on this room once each view's brightness is matched (27.28, +1.9 dB over the
+  grid), but its colours live in its camera model, which the tour's viewer does not apply: as shown in the tour it scores
+  20.76. To ship it, its colour response has to be baked into the splats; that is not built and not proven.
+- **Open:** the grid model's tour score (22.68) is below run 4's 7k preview (26.02) on the same held-out views, so longer
+  training at 1.5 M did not help this video as shown in the viewer. Not understood yet; the rented-card settings keep the grid
+  until it is.
+- Tour: 900 frames, 102.5 m2 walkable, 12.4 x 11.2 m, 16 objects, 69.1 MB scene; 105 min from video to model.
+
 ## For the owner (10 Dec, night)
 
 **For your approval**
