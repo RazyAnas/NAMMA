@@ -19,7 +19,7 @@ The dated entries under "Done" are the evidence; section 0 is the summary that m
   3. POI: how they are detected, labelled and placed.
   4. Navigation: how the walkable map is built and routes are planned.
   5. Scalability: a full building, a campus or larger, and what real-world deployment takes.
-- **Speakers (owner, 10 Dec):** Faraz opens; Raiyan runs the demonstration and some technical parts; Suryansh explains
+- **Speakers (owner, 10 Dec):** Faraz opens; Anas runs the demonstration and some technical parts; Suryansh explains
   technical parts, use case, data and graphs; Raj explains one part. Guides: `docs/pitch/` (one file per person).
 - **The owner's bar:** very high quality, real-looking, fast on phones, the best demo in the room, "follow the path of
   Namma Yatri" (open numbers shown first, open source, proof anyone can check).
@@ -607,6 +607,33 @@ frames held back, so the scores compare directly with run 4's 26.02 dB (preview)
 - **Result: not in yet.** To read: `psnr` (what the viewer draws), `cc_psnr` (colour-corrected, like for like), `isp_psnr`
   for PPISP, `churn`, needles, and the two quality sheets by eye.
 
+### 11 Dec: the study guide for the four speakers (one PDF)
+Owner's words: "we dont need only script script can be put on last ... we need material to study so that we can say and
+dont get stuck due to script forgetting ... i dont want .md file it will be pdf and 1 pdf we can scroll for our part. we
+have to know everything.. how we made why how it improves why we did that". Also: the owner is **Anas**, not "Raiyan";
+the name was wrong in `CLAUDE.md`, `docs/HANDOFF_V3.md`, this log and the old guides, and is corrected.
+- **Made:** `docs/pitch/NAMMA_Final_Study_Guide.pdf`, 79 pages (not in git, like the rest of `docs/pitch/`). Source in
+  `docs/pitch/_src/` (nine HTML parts); `python3 docs/pitch/_src/build.py` rebuilds it with the laptop's Chrome and says
+  how many yellow "fill on 16 Dec" marks are left (52 now).
+- **Order:** how to use it (know it, do not recite it; three drills; the days we have; who masters what) → Part 1 the
+  whole system in four chapters (what it is, the pipeline as a chain of "because", the dated failures and lessons, the
+  numbers sheet) → Part 2 fifteen chapters, one per pipeline piece, each with: in one line, how it works, why this way
+  and what we rejected, what it improved (measured), where it stops, explain-it-aloud prompts, likely questions with a
+  measured / built / not built tag → Part 3 one section per speaker (spine of key words, the three sentences to
+  memorise, numbers owned, what to do when something fails) → Part 4 the craft of the demo (eight rules, run of show,
+  the live demo as one story, the fallback ladder, the five minutes of questions) → Part 5 the twelve hardest
+  questions, the weak spots as of 11 Dec, 40 terms → Part 6 the scripts, last → sources with links.
+- **Research behind it:** two passes, every page opened: 21 sources on demos and pitches (Cohan, Duarte, Gallo,
+  Kawasaki, Raskin, Sequoia, Y Combinator, Hanselman, Okta, MLH, TED, Abrahams, Toastmasters and published accounts by
+  SIH, Inter IIT and Imagine Cup teams) and the research on learning and on answering hard questions (Dunlosky 2013,
+  Roediger and Karpicke 2006, Nestojko 2014, Brooks 2014, viva guides from Edinburgh and UNSW, Wharton on team
+  presentations). Not found: a first-person account by a past Techfest winner.
+- **Checked:** every page rendered to pictures and looked at (layout, tables, the Hindi line, page breaks); all
+  chapter links resolve; no "Raiyan" left. Numbers are the ones in this log and in `NOTES.md`; two that were loose were
+  tightened (storage "about 40 to 85 MB a room"; the held-out sets are 116 frames for the best build and 38 for the fast).
+- **Not checked:** nobody on the team has read it yet; the 52 yellow marks wait for the venue's numbers and the phone
+  tests. The six old `.md` guides are still in `docs/pitch/`; the PDF replaces them.
+
 ## For the owner (10 Dec, night)
 
 **For your approval**
@@ -614,7 +641,7 @@ frames held back, so the scores compare directly with run 4's 26.02 dB (preview)
    link in the Actions run). Nothing is paid until you have seen that run.
 2. One check of splat-transform's floater filter on a copy of the switch room (the only hole/floater tool found that is
    free for commercial use and already in our toolchain).
-3. The speaker split in `docs/pitch/README.md` (Raj: capture; Suryansh: reconstruction and scale; Raiyan: live demo;
+3. The speaker split in `docs/pitch/README.md` (Raj: capture; Suryansh: reconstruction and scale; Anas: live demo;
    Faraz: opening, close, routing questions).
 4. Slides: eight, from the guides, with the charts.
 5. Still open from before: start with the fly-through or a still view; delete the empty Space `namma-tour-b`; replace the
@@ -622,6 +649,6 @@ frames held back, so the scores compare directly with run 4's 26.02 dB (preview)
 
 **For you to check**
 1. The new copy on your phone and laptop: tap Ask NAMMA, type a question, then use the microphone; search "door".
-2. Send the files in `docs/pitch/` to Faraz, Suryansh and Raj (they are not in git).
+2. Send `docs/pitch/NAMMA_Final_Study_Guide.pdf` to Faraz, Suryansh and Raj (it is not in git). It replaces the six `.md` guides.
 3. The details form: each member, by Sunday 13 Dec.
 4. Still open from before: the exact taped scale; both viewer versions on an iPhone and an Android phone; the AR phone test.
