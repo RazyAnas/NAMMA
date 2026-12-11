@@ -325,6 +325,10 @@ fast_patch.PPISP_OK = PPISP_ON
 SPEED = os.environ.get('SPEED') == '1'; DENSE_NPZ = None; BENCH_OUT = {}; TIMES = {}      # SPEED: the speed check (v3/SPEED.json)
 if FAST and 'VARIANTS' not in os.environ:        # the fast recipe as the only model: it is done before a preview would be
     VARIANTS = [['full', int(os.environ.get('FAST_STEPS', 15000)), int(os.environ.get('FAST_CAP', 1_000_000)), os.environ.get('FAST_KIND', 'fbg+res0.5_0.6+dense')]]
+if FAST and os.environ.get('FAST_SPV'):          # 11 Dec: steps per training view, not one number for every size (judge 3: 28,000
+    _views = rep['registered'] - rep['registered'] // 8   # steps gave the switch room 77 per view, the house only 35.6). Every 8th is held out
+    VARIANTS = [[v[0], max(v[1], int(float(os.environ['FAST_SPV']) * _views))] + list(v[2:]) if v[0] in ('full', 'challenger', 'base') else v for v in VARIANTS]
+    say('steps per training view', os.environ['FAST_SPV'], 'x', _views, 'views ->', [v[:2] for v in VARIANTS])
 if any(len(v) > 3 and 'geo' in v[3] for v in VARIANTS):                                  # DA3 depth per frame, before training
     sh(f'cd {EX} && PYTHONPATH={EX}:{F}:$PYTHONPATH python {F}/geo_prior.py {D} {W}/geo 2>&1 | grep -v "it/s" | tail -15')
     if os.path.exists(f'{W}/geo/geo_report.json'): shutil.copy(f'{W}/geo/geo_report.json', O); push(f'{O}/geo_report.json', 'geo_report.json')
@@ -540,7 +544,8 @@ if TIMES:                                        # minutes of pure training per 
                    reference=os.environ.get('SPEED_REF', '')), open(f'{O}/speed_report.json', 'w'), indent=1)
     push(f'{O}/speed_report.json', 'speed_report.json'); say('SPEED REPORT', json.dumps(runs))
 BEST = 'full'                                    # CHALLENGER: the alternative replaces full only if it is clearly better on the
-q = lambda m: (m.get('heldout_psnr_exposure_fair') or m.get('heldout_psnr') or 0, -(m.get('heldout_lpips') or 9))
+q = lambda m: (m.get('heldout_psnr') or 0, -(m.get('heldout_lpips') or 9))   # 11 Dec: the plain score, the picture the tour shows
+# (the exposure-fair score ranked a PPISP model at 27.28 dB that shows 20.76 dB in the tour)
 for alt in ('challenger', 'preview'):            # held-out frames (exposure-fair PSNR + 0.2 dB, LPIPS not worse); both stay on HF.
     if alt not in S or 'full' not in S or BEST != 'full': continue     # 11 Dec: the preview too. Timing run 4's 2 M splat model
     a, b = q(S['full']), q(S[alt]); win = b[0] >= a[0] + 0.2 and b[1] >= a[1]   # scored 23.73 dB, its 1 M splat preview 26.02, and
