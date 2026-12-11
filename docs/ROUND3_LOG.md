@@ -838,3 +838,33 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - **Do not:** add a deblurring model trained on GoPro data ("Deblurring Is Solved", arXiv 2612.10878: correlation -0.02 between
   GoPro and real-blur scores; the best GoPro model is worse than the untouched input on real blur). Keep picking sharp frames.
 
+### 11 Dec (night): three independent judges on the report above
+- **Owner:** "ask 3 judges if u r correctly reporting or is there something in this entire earth that can be used ... for free".
+- **Corrections to my report (judge 1, primary sources):**
+  - Real photo at filmed poses: nerfstudio's open viewer (Apache-2.0, viewer.py 447-480) already puts each training photo on
+    its camera and jumps there on click (100 px thumbnails, no cross-fade). "No open implementation" was too strong.
+  - Anti-aliasing from the file and near-splat sort precision are PlayCanvas engine 2.24.0 (9 Nov), not viewer 1.44.0's notes.
+    The collision flags (--voxel-carve, --voxel-external-fill, --collision-mesh) are in splat-transform's README, not the 3.13.1
+    notes; "usable with Recast" was my guess. The WebGPU fps numbers are from the 3 Jun post.
+  - arXiv 2611.23697: not like-for-like (one extra reference vs models given two), 2 of 5 test sets, no code; robust
+    alignment brings Pi3X and MapAnything within 3.3 points.
+  - LoopMap code and weights are already public (FAIR non-commercial). Molmo3-4B/8B weights are usable now (Apache-2.0).
+  - STRinGS on DL3DV: PSNR 30.20 -> 30.14 (slightly down); only the indoor set gains.
+  - Verified as reported: the deblurring study, World Labs (no weights), NVIDIA Fixer/Harmonizer (driving data, Ampere+),
+    gsplat (no tag after 1.5.3).
+- **Found in our own code (judge 3), checked where possible:**
+  - The model chooser (run.py, BEST / q) ranks by the exposure-fair score, but the tour shows the plain render. A PPISP
+    challenger (27.28 fair, 20.76 plain) would replace full and ship wrong colours. Confirmed in the code.
+  - The plain score is 2.7-3.8 dB below exposure-fair in every run (run 5: 22.68 vs 25.37): exposure changes while filming
+    cost more than any trainer change. Capture with locked exposure, focus and white balance, stabilisation off.
+  - Steps are fixed at 28,000 whatever the frame count: 77 per training view in the switch room, 35.6 in run 5 (787 views).
+  - The walker cannot step up, but routes allow 0.20 m steps (make_tour.py vs navgrid.py), so a route can cross a step
+    the walker stops at.
+  - Depth loss turns itself off for the whole run if one frame has no SfM points (run.py), without a note.
+  - Open: whether run 4's 26.02 dB was plain or exposure-fair (the run was cut off; not found in its log). If fair, run 5's
+    like-for-like number is 25.37, not 22.68, and the "below the preview" finding in run 5's entry is wrong.
+- **From other fields (judge 2):** photo snap at filmed poses (Photo Tourism / Photosynth, 2006); streamed levels of detail
+  with an instant blurred placeholder; a Recast navmesh so the walker slides along walls; spoken turns that name landmarks
+  (Web Speech API + Gemini place names; studies favour one landmark per step); loops back to the start while filming; IMDF
+  export of places (pitch only). Its printed start marker is dropped: the owner rules out printing.
+
