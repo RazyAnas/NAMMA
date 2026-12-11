@@ -949,3 +949,16 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - **Phone, route shown (12 Dec):** the route bar (top 76-158 px at 375 x 812) had covered the floor plan and the AR button
   (both at 68 px). While a route is shown they now sit under the bar (162 px), and return when it ends; checked in the browser.
 
+### 12 Dec: run 7 (switch room, quality recipe, first tour with the real-photo layer)
+- GitHub 48849075409, Kaggle job 93 min (queue under a minute), whole run 124.6 min. 420 frames asked, 416 placed; 1.5 M
+  splats, 28,028 steps. **Held-out 26.95 dB plain, 30.09 dB exposure-fair** (52 held-out views), needles 0.1 %. Build log:
+  92 min video to model, scene 78.2 MB, walkable 12.4 m2. Gemini: 6 places (Electrical panels 1-5, Door), 27 min (the
+  6-at-a-time fix was not yet in this run's code). Tour published to the anasrazy1 tour Space (link only in tour_url.txt).
+- **The real-photo layer, checked on this tour at Spot 2 and Spot 4:** whole photos made the white wall at Spot 4 blotchy
+  (each frame has its own exposure; the 3 dB gap between plain and exposure-fair is exactly that). Changed to fine detail only
+  (frame minus its own blur, luminance, CSS overlay): blotches gone, but close to the switchboard the picture is the same with
+  the layer on or off. Within 3 degrees of a filmed view the model already shows what the frame shows; further off, no frame
+  applies. So it adds nothing visible here. **Now off by default** (`?photo=1` on), and tours no longer carry the 416 photos
+  unless `TOUR_PHOTOS=1` (38 MB a tour against the Space's 1 GB). The code stays.
+- Readable text therefore depends on the model itself: the 4K crop run (still on Kaggle) is the test of that.
+

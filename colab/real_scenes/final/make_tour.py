@@ -963,7 +963,7 @@ def plan(examples, data, run, tour):
         np.savez(f'{run}/cams_room.npz', pos=cam, rot=np.einsum('ij,njk->nik', R, C[:, :3, :3]), K=np.asarray(K, float), size=[Wd, Hd],
                  images=np.array([os.path.abspath(x) for x in p.image_paths]))
     except Exception as e: print('room cameras not saved:', str(e)[:120], flush=True)
-    if os.environ.get('TOUR_PHOTOS', '1') != '0':           # real-photo detail (photo_overlay.js): the filmed frames and their cameras
+    if os.environ.get('TOUR_PHOTOS', '0') == '1':           # off by default since 12 Dec (38 MB a tour, no visible gain); real-photo detail (photo_overlay.js): the filmed frames and their cameras
         try: photos(p.image_paths, cam, np.einsum('ij,njk->nik', R, C[:, :3, :3]), K, Wd, Hd, tour)
         except Exception as e: print('photos not written:', str(e)[:160], flush=True)
     fov = lens_fov(Wd, K[0, 0])                                                            # HORIZONTAL (27 Nov: the 1 Nov fix was lost in a revert)

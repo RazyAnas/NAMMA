@@ -4,10 +4,12 @@
 // visitor's ray. This is the training-free core of Sample&Fuse (arXiv 2612.13496, which learns the blend) and of unstructured
 // lumigraph rendering (Buehler et al., SIGGRAPH 2001). The splat model stays underneath; the layer fades out while moving, at
 // frame borders and wherever no frame saw the point, so it only ever adds real pixels. Off unless the tour has photos.json;
-// ?photo=0 or the chip turns it off. Own WebGL2 canvas over the viewer's, pointer-events none.
+// ?photo=1 turns it on (off by default since 12 Dec, see below); the chip turns it off. Own WebGL2 canvas over the viewer's, pointer-events none.
 {
-  const PH = { cams: null, meta: null, gl: null, cv: null, mesh: null, n: 0, tex: new Map(), fade: 0, want: 1, still: 0,
-    last: null, dirty: true, on: !/[?&]photo=0/.test(location.search) && localStorage.getItem('nm-photo') !== '0', chip: null };
+  // Off unless ?photo=1 (12 Dec, run 7): within 3 degrees of a filmed view the model already shows what the frame shows, and
+// further off no frame applies, so on the switch room it added nothing visible; whole photos also made white walls blotchy.
+const PH = { cams: null, meta: null, gl: null, cv: null, mesh: null, n: 0, tex: new Map(), fade: 0, want: 1, still: 0,
+    last: null, dirty: true, on: /[?&]photo=1/.test(location.search) || localStorage.getItem('nm-photo') === '1', chip: null };
   const phCam = () => { const a = window.app; const c = a && a.root ? a.root.findComponents('camera')[0] : null; return c; };
 
   function phGLB(buf) {                                   // positions and triangles of every mesh in a GLB, node transforms applied
@@ -62,7 +64,9 @@ vec4 take(int i, vec3 P, vec3 vd, sampler2D img, sampler2D sd) {
   float ang = acos(clamp(dot(vd, normalize(P - uC[i])), -1.0, 1.0));
   float w = exp(-pow(ang / 0.05, 2.0)) * edge;                       // 0.05 rad: about 3 degrees between the two rays; wider ghosts
                                                                       // wherever the room mesh is off (tested 12 Dec at 0.12)
-  return vec4(texture(img, uv).rgb * w, w);
+  vec3 hi = texture(img, uv).rgb, lo = texture(img, uv, 2.5).rgb;  // fine detail only: the frame minus its own blur (12 Dec, run 7:
+  float dl = dot(hi - lo, vec3(0.299, 0.587, 0.114));                // whole photos made white walls blotchy, each frame having its own
+  return vec4(vec3(dl) * w, w);                                      // exposure); brightness and colour stay the model's
 }
 void main() {
   float d = texture(uDepth, vUv).r; if (d >= 0.99999 || uN == 0) { o = vec4(0.0); return; }
@@ -71,7 +75,7 @@ void main() {
   if (uN > 1) s += take(1, P, vd, uI1, uS1);
   if (uN > 2) s += take(2, P, vd, uI2, uS2);
   if (s.a < 1e-3) { o = vec4(0.0); return; }
-  float a = clamp(s.a * 1.5, 0.0, 1.0) * uFade; o = vec4(s.rgb / s.a * a, a);
+  float a = clamp(s.a * 1.5, 0.0, 1.0) * uFade; o = vec4(clamp(vec3(0.5) + s.rgb / s.a * 2.0, 0.0, 1.0) * a, a);   // 0.5 = no change (CSS overlay)
 }`;
   const SN = 0.05, SF = 60.0, SA = (SF + SN) / (SF - SN), SB = -2 * SF * SN / (SF - SN);   // the frames' own depth: near, far
 
@@ -114,7 +118,7 @@ void main() {
     const gl = PH.gl; e = { ready: false, used: performance.now() }; PH.tex.set(i, e);
     const im = new Image(); im.crossOrigin = 'anonymous';
     im.onload = () => { if (!PH.tex.has(i)) return; e.img = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, e.img);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       try { e.sd = phTarget(gl, 512, Math.max(2, Math.round(512 * PH.meta.h / PH.meta.w))); phDepth(e.sd, phSrcVP(PH.cams[i])); e.ready = true; }
       catch (err) { e.failed = String(err); } PH.dirty = true; };
@@ -172,10 +176,11 @@ void main() {
   }
 
   (async function phStart() {
+    if (!PH.on) return;                                     // off: nothing fetched, no canvas
     let meta; try { const r = await fetch('./photos.json', { cache: 'no-cache' }); if (!r.ok) return; meta = await r.json(); } catch (e) { return; }
     if (!meta || !meta.cams || !meta.cams.length) return;
     const cv = document.createElement('canvas'); cv.id = 'nm-photo';
-    cv.style.cssText = 'position:fixed;pointer-events:none;left:0;top:0';   // right after the viewer's canvas: under every control
+    cv.style.cssText = 'position:fixed;pointer-events:none;left:0;top:0;mix-blend-mode:overlay';   // detail over the model's own picture; right after the viewer's canvas: under every control
     const gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     if (!gl) return;
     let mesh; try { const cu = (document.documentElement.innerHTML.match(/"collisionUrl":\s*"([^"]+)"/) || [])[1] || './collision.glb';
