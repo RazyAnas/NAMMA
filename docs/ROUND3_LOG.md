@@ -934,3 +934,16 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   0.2 m passes under the 0.25 m body; the same limit as the route grid. Nothing changed for either.
 - Not tested: speech on a real phone; a route with a real corner inside a tour (the switch room's routes are near-straight).
 
+### 12 Dec: several videos, one venue (item 10, first part)
+- `frames.join_videos`: the videos of one venue joined into one walk before frames are picked. Same phone and settings:
+  streams copied as they are (no quality lost, seconds). Different size, codec or rotation: each re-encoded to the first
+  one's size (NVENC on the T4 if ffmpeg has it, else x264), portrait padded, never stretched. `source.json` records each
+  part's start in the joined video.
+- Used by `run.py` for a Kaggle dataset holding several videos (name order) and `SOURCE=kaggle`; `gh_run.py` takes
+  `hf:<repo>:<path 1>,<path 2>` (that order). One video: unchanged. The 4K full-size frame pass reads the joined video.
+- How the wings meet: the camera solve's look-alike pairs (NetVLAD/MegaLoc) link frames of the shared landmark that each
+  video starts and ends at (guide row 4). The one false neighbour pair at the cut fails geometric checks and is dropped.
+- Tests: 3 in `tests/v3/test_join_videos.py` (copy, re-encode with a rotated part, one video untouched); suite 173 passed.
+- **Not proven:** a real two-video venue through the camera solve. If the wings do not link, the largest piece is kept and
+  the other wing is missing from the tour; the second solve does not merge separate pieces.
+

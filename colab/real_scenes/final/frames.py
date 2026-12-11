@@ -104,6 +104,58 @@ def _vf(long_side):
     return pre + f"scale='if(gt(iw,ih),min(iw,{long_side}),-2)':'if(gt(iw,ih),-2,min(ih,{long_side}))':flags=area"
 
 
+def probe(video):
+    """codec, width, height, rotation, duration (s) of a video's first video stream; None if ffprobe cannot read it."""
+    import json, subprocess
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_streams', '-show_format', '-of', 'json', video],
+                       capture_output=True, text=True)                                     # the plain form: old ffprobe builds read it too
+    try: j = json.loads(r.stdout); s = j['streams'][0]
+    except Exception: return None
+    rot = s.get('tags', {}).get('rotate') or next((d.get('rotation') for d in s.get('side_data_list', []) if 'rotation' in d), 0)
+    return dict(codec=s.get('codec_name'), w=int(s.get('width', 0)), h=int(s.get('height', 0)), rot=int(float(rot or 0)) % 360,
+                dur=float(j.get('format', {}).get('duration') or 0))
+
+
+def join_videos(videos, out, long_side=1440, say=print):
+    """Several videos of one venue (one per wing, CAPTURE_GUIDE row 4) -> one video, in the order given, so frame picking, the
+    camera solve and everything after see one walk (12 Dec). Same phone, same settings: the streams are copied as they are (no
+    quality lost, seconds). Different sizes, codecs or rotation: each is re-encoded to the first one's size (the T4's NVENC
+    when ffmpeg has it, else x264 at long_side). Returns dict(video, parts=[{file, start, dur}], copied); the start of each
+    part in the joined video says which frames came from which video."""
+    import subprocess, tempfile
+    videos = list(videos); assert videos, 'no videos to join'
+    info = [probe(v) for v in videos]; assert all(info), 'ffprobe cannot read: ' + ', '.join(v for v, i in zip(videos, info) if not i)
+    parts, t = [], 0.0
+    for v, i in zip(videos, info): parts.append(dict(file=os.path.basename(v), start=round(t, 2), dur=round(i['dur'], 2))); t += i['dur']
+    if len(videos) == 1: return dict(video=videos[0], parts=parts, copied=True)
+    same = all((i['codec'], i['w'], i['h'], i['rot']) == (info[0]['codec'], info[0]['w'], info[0]['h'], info[0]['rot']) for i in info)
+    lst = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
+    def concat(files, extra):
+        with open(lst.name, 'w') as f: f.writelines(f"file '{os.path.abspath(x)}'\n" for x in files)
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst.name, *extra, out], capture_output=True, text=True)
+        d = (probe(out) or {}).get('dur', 0) if r.returncode == 0 else 0
+        return abs(d - t) <= max(1.0, 0.02 * t), (r.stderr or '')[-300:]
+    if same:
+        ok, err = concat(videos, ['-map', '0:v:0', '-c', 'copy'])
+        if ok: say(f'joined {len(videos)} videos as they are: {t / 60:.1f} min'); return dict(video=out, parts=parts, copied=True)
+        say('joining as they are failed, re-encoding:', err)
+    W0, H0 = (info[0]['h'], info[0]['w']) if info[0]['rot'] in (90, 270) else (info[0]['w'], info[0]['h'])
+    k = min(1.0, long_side / max(W0, H0)) if not same else 1.0; W0, H0 = int(W0 * k) // 2 * 2, int(H0 * k) // 2 * 2
+    nv = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=s=64x64:d=0.1', '-c:v', 'h264_nvenc', '-f', 'null', '-'], capture_output=True).returncode == 0
+    enc = ['-c:v', 'h264_nvenc', '-preset', 'p4', '-cq', '18'] if nv else ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16']
+    tmp = []
+    for n, v in enumerate(videos):                      # ffmpeg applies each one's rotation itself; pad keeps the picture unstretched
+        o = f'{out}.part{n}.mp4'; tmp.append(o)
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', v, '-an', '-vf', f'scale={W0}:{H0}:force_original_aspect_ratio=decrease,pad={W0}:{H0}:(ow-iw)/2:(oh-ih)/2,setsar=1',
+                            '-r', '30', *enc, o], capture_output=True, text=True)
+        assert r.returncode == 0, f'could not re-encode {os.path.basename(v)}: {r.stderr[-300:]}'
+    ok, err = concat(tmp, ['-c', 'copy'])
+    for o in tmp: os.remove(o)
+    assert ok, 'joining the videos failed: ' + err
+    say(f'joined {len(videos)} videos (re-encoded to {W0}x{H0}, {"NVENC" if nv else "x264"}): {t / 60:.1f} min')
+    return dict(video=out, parts=parts, copied=False)
+
+
 def from_video(video, out, n=300, long_side=1200):
     """Sharpest (variance of Laplacian) frame in each of n equal time windows: motion blur is the main enemy of phone video."""
     os.makedirs(out, exist_ok=True); cap = cv2.VideoCapture(video); total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))

@@ -4,7 +4,9 @@ GitHub's runners can. input -> private Kaggle dataset (DL3DV frames are fetched 
 RUN.json: n         run counter: change it to start a run (0 = do nothing)
           collect   true: push nothing, just wait for the job already on Kaggle and collect its outputs
           source    dl3dv:auto | dl3dv:<scene hash> | dl3dv-video:<hash> | kaggle:<owner>/<dataset> (a video or frames already
-                    on Kaggle) | hf:<owner>/<dataset>:<path of a video> (private HF dataset, e.g. the app's inbox)
+                    on Kaggle) | hf:<owner>/<dataset>:<path of a video> (private HF dataset, e.g. the app's inbox);
+                    several videos of one venue: hf:<owner>/<dataset>:<path 1>,<path 2> (joined in that order), or a Kaggle
+                    dataset holding several videos (joined in name order)
           kaggle_user, env (overrides run.py settings, e.g. {"STEPS": "30000", "PREVIEW": "7000"})
           backend   "modal": run the job on a rented card instead of Kaggle (gpu, hours, image: see big_gpu.py); the inputs
                     are still taken from Kaggle datasets, the tour is built and published here as usual
@@ -116,8 +118,13 @@ else:
             if path_.endswith('.json'):                                                  # the app's parts -> one video
                 import inbox; m = inbox.assemble(repo_, path_, 'in/video', os.environ.get('HF_TOKEN')); ext = os.path.splitext(m.get('name', ''))[1] or '.mp4'
                 os.rename('in/video', f'in/video{ext}')
+            elif ',' in path_:                                                            # several videos, one per wing (12 Dec):
+                for k, pp in enumerate(x.strip() for x in path_.split(',') if x.strip()):  # the job joins them in this order
+                    e2 = os.path.splitext(pp)[1] or '.mp4'
+                    shutil.move(hf_hub_download(repo_, pp, repo_type='dataset', token=os.environ.get('HF_TOKEN'), local_dir='dl'), f'in/video{k + 1:02d}{e2}')
+                    say('video', k + 1, pp, f"{os.path.getsize(f'in/video{k + 1:02d}{e2}') / 1e6:.0f} MB")
             else: shutil.move(hf_hub_download(repo_, path_, repo_type='dataset', token=os.environ.get('HF_TOKEN'), local_dir='dl'), f'in/video{ext}')
-            say('video', path_, f"{os.path.getsize(f'in/video{ext}') / 1e6:.0f} MB")
+            if os.path.exists(f'in/video{ext}'): say('video', path_, f"{os.path.getsize(f'in/video{ext}') / 1e6:.0f} MB")
             json.dump(dict(title=slug, id=DS, licenses=[dict(name='other')]), open('in/dataset-metadata.json', 'w'))
             say(kg('datasets', 'create', '-p', 'in', '-q')[1][-300:]); kaggle_io.wait_ready(DS, say)
         datasets, env['SOURCE'] = [DS], f'kaggle:{slug}'

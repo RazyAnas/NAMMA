@@ -136,8 +136,16 @@ def source():
         v = sorted(glob.glob('/kaggle/input/**/*.mp4', recursive=True) + glob.glob('/kaggle/input/**/*.mov', recursive=True)
                    + glob.glob('/kaggle/input/**/*.MOV', recursive=True))
         assert v, 'SOURCE=kaggle but no .mp4/.mov under /kaggle/input: attach the video as a dataset'
-        json.dump(dict(source=v[0]), open(f'{O}/source.json', 'w')); return v[0]
+        if len(v) == 1: json.dump(dict(source=v[0]), open(f'{O}/source.json', 'w'))
+        return joined(v)
     return SOURCE
+
+def joined(vids):
+    """One video as it is; several (one per wing, 12 Dec) joined in name order into one walk (frames.join_videos)."""
+    if len(vids) == 1: return vids[0]
+    import frames as fr_; say('videos:', [os.path.basename(v) for v in vids])
+    j = fr_.join_videos(vids, f'{W}/joined.mp4', int(os.environ.get('LONG', 1440)), say=say)
+    json.dump(dict(source=[os.path.basename(v) for v in vids], parts=j['parts'], copied=j['copied']), open(f'{O}/source.json', 'w')); return j['video']
 
 def attached(name):
     """Video, frame folder or .zip of frames inside the attached Kaggle dataset `name` (its mount path differs between Kaggle layouts)."""
@@ -145,7 +153,7 @@ def attached(name):
     assert roots, f'dataset {name} is not attached (see ls /kaggle/input above)'
     root = roots[0]; files = glob.glob(f'{root}/**/*', recursive=True)
     vid = sorted(f for f in files if f.lower().endswith(('.mp4', '.mov')))
-    if vid: return vid[0]
+    if vid: return joined(vid)
     for z in [f for f in files if f.lower().endswith('.zip')]: shutil.unpack_archive(z, f'{W}/unzipped')
     if os.path.exists(f'{W}/unzipped'): files = glob.glob(f'{W}/unzipped/**/*', recursive=True)
     count = {}
