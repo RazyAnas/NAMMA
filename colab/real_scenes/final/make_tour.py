@@ -531,7 +531,9 @@ def _places_js():
     except OSError: guide = ''
     try: agent = rd('agent_overlay.js')      # the assistant (chat + voice); it stays off unless the tour has an agent.json
     except OSError: agent = ''
-    return '  {\n' + re.sub(r'(?m)^export\s+', '', core) + '\n' + ui + '\n' + guide + '\n' + agent + '\n  }'
+    try: photo = rd('photo_overlay.js')      # real-photo detail (11 Dec); it stays off unless the tour has a photos.json
+    except OSError: photo = ''
+    return '  {\n' + re.sub(r'(?m)^export\s+', '', core) + '\n' + ui + '\n' + guide + '\n' + agent + '\n' + photo + '\n  }'
 
 OVERLAY = OVERLAY.replace('/*NM_POI*/', _places_js())
 
@@ -912,6 +914,23 @@ def respot(run, tour, examples):
     return dict(check_m=err, moved_m=moved, smoothing=[r0, r], fov=[fov0, round(fov, 1)])
 
 
+def photos(paths, pos, rot, K, Wd, Hd, tour, long=int(os.environ.get('TOUR_PHOTO_PX', 1280)), q=int(os.environ.get('TOUR_PHOTO_Q', 80))):
+    """Real-photo detail (11 Dec, photo_overlay.js): every filmed frame at <long> px and its camera in room metres, so the page
+    can project the real frames onto the room's surfaces when the visitor stops (the training-free core of Sample&Fuse,
+    arXiv 2612.13496). photos.json: w, h, fx, fy, cx, cy (pixels at w x h) and per frame [x, y, z, R row-major] with R's columns
+    the camera's right, down and forward axes (OpenCV) in room coordinates."""
+    from PIL import Image
+    os.makedirs(f'{tour}/photos', exist_ok=True); k = min(1.0, long / max(Wd, Hd)); w, h = int(round(Wd * k)), int(round(Hd * k))
+    cams, files = [], []
+    for i, f in enumerate(paths):
+        n = f'photos/p{i:04d}.jpg'; Image.open(f).convert('RGB').resize((w, h), Image.LANCZOS).save(f'{tour}/{n}', quality=q)
+        Rn = np.asarray(rot[i], float); Rn = Rn / np.linalg.norm(Rn, axis=0, keepdims=True)
+        cams.append([round(float(x), 5) for x in list(pos[i]) + list(Rn.reshape(-1))]); files.append(n)
+    json.dump(dict(w=w, h=h, fx=float(K[0, 0] * k), fy=float(K[1, 1] * k), cx=float(K[0, 2] * k), cy=float(K[1, 2] * k), files=files, cams=cams),
+              open(f'{tour}/photos.json', 'w'))
+    print('photos:', len(files), 'frames at', w, 'x', h, flush=True)
+
+
 def plan(examples, data, run, tour):
     sys.path.insert(0, examples); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from datasets.colmap import Parser
@@ -942,6 +961,9 @@ def plan(examples, data, run, tour):
         np.savez(f'{run}/cams_room.npz', pos=cam, rot=np.einsum('ij,njk->nik', R, C[:, :3, :3]), K=np.asarray(K, float), size=[Wd, Hd],
                  images=np.array([os.path.abspath(x) for x in p.image_paths]))
     except Exception as e: print('room cameras not saved:', str(e)[:120], flush=True)
+    if os.environ.get('TOUR_PHOTOS', '1') != '0':           # real-photo detail (photo_overlay.js): the filmed frames and their cameras
+        try: photos(p.image_paths, cam, np.einsum('ij,njk->nik', R, C[:, :3, :3]), K, Wd, Hd, tour)
+        except Exception as e: print('photos not written:', str(e)[:160], flush=True)
     fov = lens_fov(Wd, K[0, 0])                                                            # HORIZONTAL (27 Nov: the 1 Nov fix was lost in a revert)
     cs, fs = smooth(cam, r), smooth(fwd, r); fs /= np.linalg.norm(fs, axis=1, keepdims=True)
     look = 0.25 * float(np.linalg.norm(hi[[0, 2]] - lo[[0, 2]]))                            # look-at distance ~ quarter of the room
