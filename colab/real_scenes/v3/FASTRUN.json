@@ -1,19 +1,17 @@
 {
- "n": 4,
- "source": "dl3dv-video:d961728dc5b54ceb70018b4d433041737a51957ebe9f90747097b777c0879f73",
- "kernel": "namma-speed",
+ "n": 5,
+ "source": "reuse:namma-speed",
+ "kernel": "namma-venue",
  "only_if_idle": true,
  "env": {
   "NAMMA_REF": "round3/finale",
   "FAST": "1",
   "FAST_DEPS": "1",
-  "NFRAMES": "auto",
   "LONG": "1440",
   "OBJECTS": "1",
-  "FAST_FRAMES": "300",
-  "VARIANTS": "[[\"full\", 15000, 2000000, \"fbg+res0.5_0.6+dense\"], [\"preview\", 7000, 1000000, \"fbg+res0.5_0.6+dense\"]]"
+  "VARIANTS": "[[\"full\", 28000, 1500000, \"fbg+dense+prior\"], [\"ppisp\", 28000, 1500000, \"ppisp+dense+prior\"]]"
  },
- "scene": "DL3DV-ALL-video 10K/d961728d...: whole house, 17 min (test video, non-commercial data, testing only): the largest scene this project has, standing in for a lecture hall",
+ "scene": "run 4's own frames and solved cameras (the 17-minute whole-house test video; non-commercial data, testing only): 900 frames, 787 for training, the same 113 held back",
  "how": "change n and push to round3/finale (or claude/fast-train): .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
- "note": "run 4 (10 Dec): run 3 again. Run 3 waited 112 min in Kaggle's queue, read 1,000 frames from the 17-minute video in 23 min, then stopped at the camera solve: the server holding NetVLAD's weights answered 429. Now a copy of the weights is kept on Kaggle, the download is retried, and MegaLoc or walk-order pairs take over. Wanted, as before: minutes of the camera solve at about 1,000 frames, training 2 M splats for 15,000 steps, the 7,000-step preview on the second T4, mesh and objects. Runs 1 and 2 (26, 27 Nov): presets fast and quality on the switch room (final/NOTES.md)."
+ "note": "run 5 (11 Dec): two questions in one run, on the scale Day 1 will have. (a) Run 4's 2 M splat model fell apart (23.73 dB, 24 % needles, 840 thousand of its 2 million splats thrown away and re-placed every 50 steps) while its 1 M splat preview was healthy (26.02 dB). Here the recipe that is proven on the switch room (preset quality: full size, dense start, needle guard, 1.5 M splats, 28,000 steps) runs on the same frames. (b) Beside it on the second T4, the same recipe with PPISP in place of the colour grid (final/ppisp_patch.py). Frames and cameras are reused from run 4, so no decode and no camera solve. Run 4 (10 Dec): queue 115 min, frames 41 min, cameras 68 min (900 of 1,000 frames), preview 11.5 min, full 40.7 min, objects 7, mesh 22; its tour build was cut off by GitHub's 6-hour limit."
 }
