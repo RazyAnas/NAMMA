@@ -714,6 +714,35 @@ Owner: "we will do modal first ... pipeline will be ours ... i can spend atmost 
 - Research restarted on Opus after Fable's limit stopped it: dossiers of every finalist (three passes), proven gsplat
   settings and automatic stopping, Modal's current API.
 
+### 11 Dec: every finalist read like a detective (15 repos, live files measured)
+Owner: "compare the result with other 11 finalists find everything they have done every minor details". Three passes read
+each team's README, docs, pipeline code, viewer code, commits since 1 Dec and live files (`curl -sI`). Full dossiers are in
+`docs/pitch/_src/rivals/` (kept out of git). Only rpk, Ply and StarDust are visibly building for the final this week.
+
+| Team | Train px | Splats | Held-out PSNR | Largest real space | Auto places | AR | Capture to link |
+|---|---|---|---|---|---|---|---|
+| **NAMMA (us)** | 1,440 | 1.5 M | **30.02** (switch room) | 19 m2 (house test failed) | built 11 Dec, not run | two-tap WebXR, no phone test | 55 min fast / 1 h 33 quality |
+| rpk (NIT Goa) | up to 2,880 (native 1080p) | 1 M | 22.4-23.9; one 7-min room 30.2 | church dataset 1,060 m2 | OWLv2, since 11 Dec | WebXR + compass, no positioning | 1.5-10 h |
+| Ply | 1,728 | 1.4-1.8 M | 23.5-24.4; 1.32 cm vs laser | 218 m2, 2-floor office | SAM 3, 71-286 a twin | built, switched off | 3.9-4.6 h |
+| StarDust | 1,600 | 0.4-1.3 M | none | 21 m2 | OWLv2 suggestions, since 11 Dec | WebXR, simulation only | 56 min, one laptop |
+| Team Matrix | ~960 (4K halved) | 0.34 M | 29.12 | 16 m2 | no | WebXR two-point lock, unit tests | 76 min |
+| Claudus | 1,600, base colour only | 1.36 M | 29.15 | 35 m2 | no | no | 69 min |
+| Sunday Wasters | up to 1,280 | 1.5-2.6 M | 22.5 raw | house, 6 rooms | Mask2Former, 46 | no, desktop only | not stated |
+| Cyberforge | 640x480 | 0.44 M | 21.6 raw | 179 m2 | suggestions | no | 1-1.5 h |
+| Hustlers | 1,920x1,440 (LiDAR iPhone) | 0.67 M | 22.19 | 12 m2 | no | native iOS, untested | 2.9 h |
+| NoGrass | 1,920 | 1.9-2.8 M | none | 24 m2 | no | WebXR tape marks, live | 7-12 h |
+| Others (Sher, 0-Playor-0, Aniket, BENi-Aditya, grenzz, Luna) | up to 1,920 | 0.1-2.4 M | none or 23.7 | under 40 m2 | no | no | 52 min to 24 h |
+
+**Where we lead (measured):** the best picture on a team's own capture (30.02 dB; rpk matches it on one room), the only
+assistant that acts (walks, measures, starts the tour), the guided tour with voice in any language, two-tap AR with honest
+states. **Where we are behind:** size of space (Ply 218 m2 and two floors, Cyberforge 179 m2; ours 19 m2), automatic places
+in quantity (Ply's SAM 3 gives 71-286 a twin; ours not yet run), measured accuracy (Ply 1.32 cm against a laser scan),
+multi-floor routes (Ply has code). **Correction to 10-11 Dec claims:** guided tours exist at rpk, Claudus, Ply and Sher;
+spoken turn-by-turn and shared voice exist at NoGrass. The full-size training idea is shared by rpk (2,880 px cap).
+**What decides the final, from this:** a large venue at our picture quality, many correct places automatically, and an
+accuracy number. The rented card (full frames, more splats), Gemini places and the taped-scale sheet are aimed at exactly
+these three.
+
 ## For the owner (10 Dec, night)
 
 **For your approval**
