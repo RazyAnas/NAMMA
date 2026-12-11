@@ -148,10 +148,16 @@ def main(run, tour, k=40, key=None, post=None, say=say):
     cams = np.load(f'{run}/cams_room.npz', allow_pickle=False); mesh = np.asarray(trimesh.load(f'{tour}/collision.glb', force='mesh').triangles, float)
     pos, rot, K, size, imgs = cams['pos'], cams['rot'], cams['K'], [int(x) for x in cams['size']], [str(x) for x in cams['images']]
     t0 = time.time(); cands, used, asked = [], None, 0
-    for i in pick(len(imgs), k):
-        if not os.path.exists(imgs[i]): continue
-        im = Image.open(imgs[i]).convert('RGB'); sm = im.copy(); sm.thumbnail((1280, 1280)); b = io.BytesIO(); sm.save(b, 'JPEG', quality=88)
-        items, m = ask(b.getvalue(), key, [used] if used else None, post); asked += 1; used = used or m
+    def jpeg(i):
+        sm = Image.open(imgs[i]).convert('RGB'); sm.thumbnail((1280, 1280)); b = io.BytesIO(); sm.save(b, 'JPEG', quality=88); return b.getvalue()
+    todo = [i for i in pick(len(imgs), k) if os.path.exists(imgs[i])]; got = {}
+    if todo:                                   # the first frame finds a model that answers; the rest go 6 at a time (run 6, 11 Dec:
+        got[todo[0]] = ask(jpeg(todo[0]), key, None, post); used = got[todo[0]][1]   # 40 frames one by one took 30 minutes)
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(int(os.environ.get('GEMINI_PARALLEL', 6))) as ex:
+            for i, r in zip(todo[1:], ex.map(lambda i: ask(jpeg(i), key, [used] if used else None, post), todo[1:])): got[i] = r
+    for i in todo:
+        items, m = got[i]; asked += 1; used = used or m
         for it in items:
             p = lift(mesh, pos[i], rays(it['box'], K, size, rot[i]))
             if p is None: continue

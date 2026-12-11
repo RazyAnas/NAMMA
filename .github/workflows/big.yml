@@ -37,6 +37,7 @@ jobs:
             colab/real_scenes/v3
             colab/real_scenes/final
             tests/v3
+            scripts
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

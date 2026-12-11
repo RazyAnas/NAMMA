@@ -908,3 +908,14 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   FAST_SPV 77 (steps per training view; FAST_STEPS is the floor).
 - **Fast run 7 queued** (behind run 6 on the first account): the switch room, quality preset, first tour with photos.
 
+### 12 Dec: run 6 results (switch room, fast recipe, same video and settings as 26 Nov)
+- **Camera stage 21.2 -> 14.5 min:** look-alike pairs 0.61, features 0.31, matching 7.35, mapping 6.21; 298 of 300 frames in one
+  model, so the second solve was skipped (saves 6.3 min). LightGlue half precision changed nothing on the T4 (7.35 vs 7.4 min).
+- **Video to model 45 min** (26 Nov: 55). Models: full 15k steps 26.36 dB plain / 29.23 exposure-fair, SSIM 0.937, needles 8 %;
+  quick 10k steps 26.35 / 29.00, needles 3.8 %. Full kept (the challenger must be 0.2 dB better).
+- **Gemini places: 5 places from 40 frames** (electrical panels 1 and 2, "Electrical panel (To PSMB)", door, "DANGER 440 VOLTS")
+  with gemini-3.8-flash, but it took **30 minutes** (frames asked one at a time). Fixed: 6 at a time (GEMINI_PARALLEL); tests pass.
+- **Bug:** "automatic object labels left as they were: No module named 'copy_tour'": the run workflows did not check out
+  scripts/. Fixed in fast.yml and big.yml.
+- Both fixes apply from run 8: run 7's GitHub job started at 18:39 UTC with the earlier code (its photo layer is included).
+

@@ -57,6 +57,11 @@ def test_a_ray_through_the_box_lands_on_the_thing(scene):
     assert p is not None and np.linalg.norm(np.array(p) - target) < 0.05
 
 
+@pytest.fixture(autouse=True)
+def one_at_a_time(monkeypatch):            # the fake below tells frames apart by call order; the real run sends 6 at a time
+    monkeypatch.setenv('GEMINI_PARALLEL', '1')
+
+
 def fake_gemini(scene, label='fire extinguisher', text=''):
     tmp, target, cams, rots = scene; calls = []
     def post(url, body, key):
