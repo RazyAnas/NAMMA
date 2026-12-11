@@ -664,6 +664,30 @@ code search across 13 finalists' public repositories (the search is the legacy o
   1,920 px with 3 M splats took three times as long and looked worse). A 40 to 80 GB card can; that run is not built yet.
 - Research started (two passes): quality methods with the licence filter off, and services / APIs / rented-card prices.
 
+### 11 Dec: quality research with the licence filter off (two passes, pages opened today)
+**Finding:** nothing released in 2026 beats training at higher resolution with more splats. Every generative fixer opened
+works at about 1024x576 or lower, so none can sharpen close-ups; they only clean or fill views off the filmed path.
+
+| # | Option | What the sources state | Needs | Status |
+|---|---|---|---|---|
+| 1 | Train at 2,160 to 2,880 px with a 4 to 6 M splat cap | gsplat docs (Mip-NeRF 360): 1 M to 3 M splats = PSNR 29.18 to 29.65, LPIPS 0.14 to 0.12; Mip-Splatting: rendering at 2x the training size takes LPIPS 0.108 to 0.205, so detail missing from training does not come back; gsplat issue #1040: 2 to 6 M ran on 24 GB with 4K sources, MCMC relocation crashes at 8 M | a 24 to 80 GB card; settings only | **Not built** (our runs are Kaggle T4 at 1,440 px) |
+| 2 | Difix3D progressive update (`difix_ref`), NVIDIA non-commercial | trained on DL3DV (indoor and outdoor), unlike Fixer (driving only). On ScanNet++ (GSFix3D paper): LPIPS 0.308 to 0.184 but PSNR 24.58 to 23.83: cleaner, less faithful. Four users report no gain on dense captures (issue #40) | 4 to 6 h of work, a rented card | Not built; only for off-path views, at low weight |
+| 3 | ArtiFixer 1.3B (weights 21 Jul 2026, research-only) | about 16 GB, 1024x576 frames; sparse-view evidence only | 8 to 12 h | Not taken yet |
+| 4 | Normal prior (MoGe-2, non-commercial weights) | DN-Splatter: +0.1 to +0.6 dB; cleans walls, modest in the picture | 4 to 8 h | Not taken |
+| 5 | Places by API: Gemini boxes and masks (`box_2d`, 0 to 1000), free tier | documented; sign reading not stated, to test on a few frames; free-tier content is used by Google to improve products | no GPU | Not built |
+| 6 | Teleport by Varjo, from 30 dollars | video up to 15 min, exports a splat; the only multi-room evidence is Varjo's own test | payment | A labelled comparison at most: it would replace our own reconstruction |
+
+- Corrections to earlier notes: `--antialiased` in gsplat is the 2D filter that helps zoom-out, not close-ups; ArtiFixer's
+  "80 GB" is its 14B model, the 1.3B model fits about 16 GB.
+- Rejected: Fixer (driving data), FixAnything (60 GB base, 832x480), GSFixer and 3DGS-Enhancer (no licence, 60 GB), GeoFix
+  (no code), rolling-shutter modelling (no trainer flag), a deblur pre-pass (no evidence for modern restorers).
+- World Labs: Marble closes 8 Jan 2027 and takes no new accounts; Atlas takes posed frames up to 1280x720 and its docs say it
+  invents what was not seen.
+- Card prices opened today (per hour): Jarvislabs A100 40 GB ₹84, A100 80 GB ₹141, H100 ₹330, minimum ₹500, Indian cards;
+  Modal A100 80 GB 2.69 dollars, L40S 1.99, 30 dollars free a month, card on file; RunPod A100 80 GB from 1.19 dollars,
+  4090 from 0.34, minimum 10 dollars.
+- Not verified: an indoor side-by-side of 1.4K against 4K training (none published); whether Modal takes Indian cards.
+
 ## For the owner (10 Dec, night)
 
 **For your approval**
