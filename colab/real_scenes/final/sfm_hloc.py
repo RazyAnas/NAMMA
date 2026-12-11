@@ -12,6 +12,10 @@ SEQ = int(sys.argv[3]) if len(sys.argv) > 3 else 10; RET = int(sys.argv[4]) if l
 CAM = sys.argv[5] if len(sys.argv) > 5 else 'PINHOLE'
 names = sorted(p.name for p in frames.glob('*.jpg'))
 fc, mc, rc = extract_features.confs['aliked-n16'], match_features.confs['aliked+lightglue'], extract_features.confs['netvlad']   # ALIKED (BSD-3): SuperPoint's weights are non-commercial
+import os, time
+if os.environ.get('SFM_MP', '1') != '0':                     # LightGlue's documented `mp` option (half precision; hloc passes the
+    mc = dict(mc, model=dict(mc['model'], mp=True))          # model settings straight to LightGlue). 26 Nov: 4,557 pairs in 7.4 min
+T = {'start': time.time()}                                   # full precision on a T4. Each step's minutes go into sfm_report.json
 pairs = {(names[i], names[j]) for i in range(len(names)) for j in range(i + 1, min(len(names), i + SEQ + 1))}
 NV_URL, NV_FILE = 'https://cvg-data.inf.ethz.ch/hloc/netvlad/Pitts30K_struct.mat', 'VGG16-NetVLAD-Pitts30K.mat'
 
@@ -53,14 +57,17 @@ RET_BY = None
 if RET:
     more, RET_BY = retrieval_pairs(frames, out, RET); pairs |= more
 (out / 'pairs.txt').write_text('\n'.join(f'{a} {b}' for a, b in sorted(pairs)))
-print('pairs', len(pairs), flush=True)
-feats = extract_features.main(fc, frames, out)
-matches = match_features.main(mc, out / 'pairs.txt', fc['output'], out)
+print('pairs', len(pairs), flush=True); T['pairs'] = time.time()
+feats = extract_features.main(fc, frames, out); T['features'] = time.time()
+matches = match_features.main(mc, out / 'pairs.txt', fc['output'], out); T['matching'] = time.time()
 rec = reconstruction.main(out / 'sfm', frames, out / 'pairs.txt', feats, matches,
                           camera_mode=pycolmap.CameraMode.SINGLE, image_options=dict(camera_model=CAM))
+T['mapping'] = time.time()
 print('registered', len(rec.images), 'of', len(names), 'images,', len(rec.points3D), 'points', flush=True)
 import json
-rep = dict(frames=len(names), registered=len(rec.images), points=len(rec.points3D), look_alike_by=RET_BY,
+ks = list(T); steps = {k: round((T[k] - T[ks[i - 1]]) / 60, 2) for i, k in enumerate(ks) if i}
+rep = dict(frames=len(names), registered=len(rec.images), points=len(rec.points3D), look_alike_by=RET_BY, minutes=steps, pairs=len(pairs),
+           matcher_mp=bool(mc['model'].get('mp')),
            models=len([m for m in (out / 'sfm' / 'models').glob('*') if m.is_dir()]))   # > 1: the video fell apart into pieces
 try:
     cam = next(iter(rec.cameras.values())); rep.update(mean_reproj_px=round(rec.compute_mean_reprojection_error(), 3),

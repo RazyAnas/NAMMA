@@ -241,7 +241,7 @@ else:
         say(f'camera solve gave no model in its time: again with {n} frames, limit {lim:.0f} min'); ok = solve(lim); sfm_tries.append(dict(frames=n, ok=ok))
     assert ok, 'camera solve failed: no COLMAP model (see the hloc log above)'
     r1 = json.load(open(f'{W}/sfm/sfm_report.json'))
-    if (PICK and (r1['registered'] < 0.85 * r1['frames'] or r1['models'] > 1) and os.path.isdir(CAND)
+    if (PICK and budget.refill_needed(r1) and os.path.isdir(CAND)                               # (was: any split; 11 Dec)
             and budget.sfm_minutes(n * 1.3) * 2.2 < CLK.left_h() * 60 * 0.25):                   # broke apart, and there is time:
         import numpy as np                                                                       # more frames where it lost the video
         reg = set(str(x) for x in np.load(f'{W}/sfm/sfm.npz', allow_pickle=True)['names'])

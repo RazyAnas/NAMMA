@@ -1,17 +1,18 @@
 {
- "n": 5,
- "source": "reuse:namma-speed",
- "kernel": "namma-venue",
+ "n": 6,
+ "source": "kaggle:namma-in-20261116-132659-2f21",
+ "kernel": "namma-speed",
  "only_if_idle": true,
  "env": {
   "NAMMA_REF": "round3/finale",
   "FAST": "1",
   "FAST_DEPS": "1",
+  "NFRAMES": "auto",
   "LONG": "1440",
   "OBJECTS": "1",
-  "VARIANTS": "[[\"full\", 28000, 1500000, \"fbg+dense+prior\"], [\"ppisp\", 28000, 1500000, \"ppisp+dense+prior\"]]"
+  "VARIANTS": "[[\"full\", 15000, 1000000, \"fbg+res0.5_0.6+dense\"], [\"quick\", 10000, 1000000, \"fbg+res0.5_0.6+dense\"]]"
  },
- "scene": "run 4's own frames and solved cameras (the 17-minute whole-house test video; non-commercial data, testing only): 900 frames, 787 for training, the same 113 held back",
- "how": "change n and push to round3/finale (or claude/fast-train): .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
- "note": "run 5 (11 Dec): two questions in one run, on the scale Day 1 will have. (a) Run 4's 2 M splat model fell apart (23.73 dB, 24 % needles, 840 thousand of its 2 million splats thrown away and re-placed every 50 steps) while its 1 M splat preview was healthy (26.02 dB). Here the recipe that is proven on the switch room (preset quality: full size, dense start, needle guard, 1.5 M splats, 28,000 steps) runs on the same frames. (b) Beside it on the second T4, the same recipe with PPISP in place of the colour grid (final/ppisp_patch.py). Frames and cameras are reused from run 4, so no decode and no camera solve. Run 4 (10 Dec): queue 115 min, frames 41 min, cameras 68 min (900 of 1,000 frames), preview 11.5 min, full 40.7 min, objects 7, mesh 22; its tour build was cut off by GitHub's 6-hour limit."
+ "scene": "the switch room's own video (inbox job 20261116-132659-2f21), the same settings as fast run 1 of 26 Nov",
+ "how": "change n and push to round3/finale: .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
+ "note": "run 6 (11 Dec): the camera stage after two changes, on the same video and settings as 26 Nov, so its minutes compare directly. 26 Nov: cameras 21.2 min = points 0.9, matching 7.4 (4,557 pairs at 10 a second), checking + solve 6.0, and a second full solve 6.3 min that added 6 frames to 298 of 300. Now: (a) the second solve only when the largest model misses over 5 % of frames (budget.refill_needed); (b) LightGlue's documented half-precision option (sfm_hloc.py, SFM_MP). sfm_report.json now has each step's minutes. Also the first run with places named by Gemini (gemini_places.py, GEMINI_API_KEY). Its tour is a new copy; no earlier tour is touched."
 }
