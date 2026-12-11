@@ -688,6 +688,26 @@ works at about 1024x576 or lower, so none can sharpen close-ups; they only clean
   4090 from 0.34, minimum 10 dollars.
 - Not verified: an indoor side-by-side of 1.4K against 4K training (none published); whether Modal takes Indian cards.
 
+### 11 Dec: rented card (Modal) and places by Gemini, built and tested without accounts
+Owner: "we will do modal first ... pipeline will be ours ... i can spend atmost 2k-3k ... use more apis gemini".
+- **Rented card** (`v3/modal_app.py`, `v3/big_gpu.py`, `gh_run.py` backend `modal`, workflow `big.yml`, settings
+  `v3/BIGRUN.json`, n = 0 so nothing starts). The same `run.py` runs on Modal in a container made to look like a Kaggle
+  session. The GitHub runner fetches the inputs from Kaggle and sends only the video, the settings and `run.py`; the Kaggle
+  and Hugging Face tokens never leave GitHub. The tour is built and published on the runner as after a Kaggle job.
+  `run.py` now compiles its CUDA parts for the card it is on (it was fixed to the T4), and its own clock ends 0.3 h before
+  Modal's limit. Tests: `tests/v3/test_big_gpu.py` (7, including gh_run.py end to end with stand-in `kaggle` and `modal`).
+  **Not proven:** that Modal builds the image (Kaggle's own image is the default), gets the card, or that 2,880 px with
+  4 M splats fits and finishes in 4 h. The first real run shows it. The draft settings wait for the recipe research.
+- **Places by Gemini** (`final/gemini_places.py`): about 40 filmed frames go to Gemini, which names what a visitor might
+  look for and reads sign text; each box is placed by casting rays from the filmed camera onto the collision mesh; a place
+  needs two frames that agree within 0.6 m. Output: `pois_ai.json`, which the page already shows as places "found by AI",
+  removable in admin mode. `make_tour.plan` now saves the filmed cameras in room metres (`cams_room.npz`). Runs after the
+  tour build when the GitHub secret `GEMINI_API_KEY` exists. Tests: `tests/v3/test_gemini_places.py` (5, synthetic room,
+  stand-in answers, a retired model name, sign text). **Not proven:** how good Gemini's names are on our frames.
+  Privacy: frames go to Google; on the free tier Google may use them.
+- Research restarted on Opus after Fable's limit stopped it: dossiers of every finalist (three passes), proven gsplat
+  settings and automatic stopping, Modal's current API.
+
 ## For the owner (10 Dec, night)
 
 **For your approval**
