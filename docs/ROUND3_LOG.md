@@ -29,7 +29,8 @@ The dated entries under "Done" are the evidence; section 0 is the summary that m
    handed over, `scripts/site_look/features.js` is run on it and compared with the team's reference tour (0.3).
 2. Earlier tours are never changed. New work goes to a new copy with its own link.
 3. No experiments and nothing from scratch: take the best existing, proven work (open source first), adapt it, credit it in
-   `CREDITS.md`, keep to its licence (Rule 4 of the brief). Non-commercial models stay out of the product.
+   `CREDITS.md`, keep to its licence (Rule 4 of the brief). Changed by the owner on 11 Dec: research-only and non-commercial
+   models, paid services and APIs may be used in the competition entry, credited and labelled (see 11 Dec, licences).
 4. UX principles first on every screen; loading in the centre with a percentage.
 5. No printed markers. Nothing from Niantic's binaries. No other product's logos, icons or wording.
 6. No downloads on the owner's laptop; Kaggle only through GitHub Actions, one job per account; no tokens in git, chat or logs.
@@ -647,6 +648,21 @@ code search across 13 finalists' public repositories (the search is the legacy o
   8 Dec. Ply's last commits are 7 Dec (printed anchor sheets, coverage map in the capture app).
 - **Reading (mine):** our only items no rival shows are the acting voice assistant and the guided tour, and rivals close
   such gaps in days. No floor-scale tour of ours exists yet (run 4 failed, run 5 running), and that is 40 % of the score.
+
+### 11 Dec: licences and the quality baseline (owner's words)
+- Owner: "i dont think license will be an issue please check these details to verify ... we can credit if needed or we can
+  use some apis". Checked in the brief (text extracted from the PDF): under Scope, "teams are free to utilize any technology
+  currently available in the market"; Rule 4: build on open-source libraries and third-party tools "provided they comply
+  with the relevant licences and credit them in the technical abstract". So paid services and APIs are allowed outright.
+- Non-commercial models: NVIDIA's licence for Difix3D+ (read today, section 3.3) allows use "non-commercially", defined as
+  "for research or evaluation purposes only". Reading (mine, not legal advice): a student competition entry fits; a product
+  that is sold would not, so any such part is named in `CREDITS.md` as research-only and kept separable.
+- Owner: for every quality question the finalists' message is the floor (capture SOP, reconstruction, POI, navigation,
+  scalability, a live demo), and on top they want a wild-card jump in quality "to next level". Not speed, not cost.
+- Found while answering: the pipeline trains at 1,280 to 1,440 px on the long side (`LONG`, `budget.R4`), while the capture
+  guide asks for 4K (3,840 px). The switch room's video was 1,920 px. A free T4 cannot hold full 4K with more splats (run 6:
+  1,920 px with 3 M splats took three times as long and looked worse). A 40 to 80 GB card can; that run is not built yet.
+- Research started (two passes): quality methods with the licence filter off, and services / APIs / rented-card prices.
 
 ## For the owner (10 Dec, night)
 
