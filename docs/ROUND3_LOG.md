@@ -919,3 +919,18 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   scripts/. Fixed in fast.yml and big.yml.
 - Both fixes apply from run 8: run 7's GitHub job started at 18:39 UTC with the earlier code (its photo layer is included).
 
+### 12 Dec: turn-by-turn directions in words, and two reviewer points that were wrong
+- **Next turn in words** (`poi_core.js` `nextTurn`, route bar `#nm-rnext`): "In 4 m, turn right at Electrical panel 2",
+  "Turn around", "Go straight 3 m. Exit is on your right", "Exit is here, ahead". Turns under 30 degrees are not turns; a
+  place within 2 m of a turn names it (Gemini's places included); metres follow the taped scale. Left/right match the route
+  arrow (checked in the browser at four headings on the switch-room copy). 9 new checks in `tests/browser/poi_e2e.mjs`.
+- **Voice** button in the route bar: off until pressed (kept per visitor); says each instruction once, at most one every 2.5 s,
+  and one that comes too soon is said a moment later (a bug found while testing: it was being dropped).
+- **Phone layout:** with Avoid steps, Voice and Take me there, the route bar had crushed the place name to nothing at 375 px
+  (the 3-button case existed before Voice). Now the name, distance and next turn are on the first row, buttons under them.
+- **Not true on inspection:** (1) "the Android app records with automatic exposure": REC stays disabled until LOCK fixes
+  exposure, white balance and focus (`RecordActivity.kt` toggleLock, `CameraRig.kt` request). (2) "routes allow 0.20 m steps,
+  the walker cannot climb them": the walk controller floats its capsule 0.2 m above the floor (hoverHeight), so an edge up to
+  0.2 m passes under the 0.25 m body; the same limit as the route grid. Nothing changed for either.
+- Not tested: speech on a real phone; a route with a real corner inside a tour (the switch room's routes are near-straight).
+

@@ -325,3 +325,36 @@ export function hiddenParts(fine, cam, walls, nav, near = 0.8) { return fine.map
 // Walking time for a distance, in words ("20 s", "2 min"): 1.2 m/s, the usual indoor pace.
 export const walkTime = (m) => { const t = m / 1.2; return t < 10 ? Math.max(1, Math.round(t)) + ' s' : t < 55 ? Math.round(t / 5) * 5 + ' s' : Math.round(t / 60) + ' min'; };
 
+
+// ---- the next instruction, in words (12 Dec): "In 4 m, turn left at Electrical panel 2", the way Google Maps walking reads -----
+// pts: the route as planned from where the visitor stands ([x, y, z], model units; pts[0] is their snapped cell). cam [x, z],
+// fwd [fx, fz]: where they stand and look. places [{name, pos}] (landmarks: the nearest within 2 m of a turn names it), goal
+// {name, pos}. toM: model units -> metres. Turns under 30 degrees are not turns. Left and right as the route arrow draws them
+// (+ = right: the angle from the x axis towards z grows). Returns { key, text, say, dist } or null; key changes only when the
+// instruction does, so speech says each one once, plus once more as "now" when the turn is under 2 m away.
+export function nextTurn(pts, cam, fwd, places, goal, toM = (x) => x) {
+  if (!pts || pts.length < 2 || !cam || !fwd) return null;
+  const ang = (a, b) => { let d = Math.atan2(b[1], b[0]) - Math.atan2(a[1], a[0]); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d * 180 / Math.PI; };
+  const side = (d) => d > 0 ? 'right' : 'left', word = (d) => { const a = Math.abs(d); return a < 60 ? 'bear ' + side(d) : a < 135 ? 'turn ' + side(d) : 'turn sharply ' + side(d); };
+  const near = (p, skip) => { let best = null, bd = 2.0; for (const q of places || []) { if (!q || !q.pos || !q.name || q.name === skip) continue;
+      const d = toM(Math.hypot(q.pos[0] - p[0], q.pos[2] - p[2])); if (d < bd) { bd = d; best = q.name; } } return best; };
+  const metres = (m) => m < 10 ? (Math.round(m * 2) / 2).toFixed(m < 2 ? 1 : 0).replace(/\.0$/, '') : String(Math.round(m));
+  // where along the route the visitor is: the first point more than 0.6 m away (the arrow's own rule)
+  let k = 1; while (k < pts.length - 1 && toM(Math.hypot(pts[k][0] - cam[0], pts[k][2] - cam[1])) < 0.6) k++;
+  const leg = [pts[k][0] - cam[0], pts[k][2] - cam[1]], face = ang(fwd, leg), name = goal && goal.name ? goal.name : 'your destination';
+  if (Math.abs(face) > 50 && toM(Math.hypot(leg[0], leg[1])) > 0.3) {                       // facing the wrong way first
+    const t = Math.abs(face) > 150 ? 'Turn around' : 'Turn ' + side(face); return { key: 'face:' + t, text: t, say: t, dist: 0 }; }
+  let dist = toM(Math.hypot(leg[0], leg[1]));
+  for (let i = k; i < pts.length - 1; i++) {
+    const a = [pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]], b = [pts[i + 1][0] - pts[i][0], pts[i + 1][2] - pts[i][2]];
+    if (Math.hypot(a[0], a[1]) > 1e-6 && Math.hypot(b[0], b[1]) > 1e-6) { const d = ang(a, b);
+      if (Math.abs(d) >= 30) { const lm = near(pts[i], goal && goal.name), w = word(d), at = lm ? ' at ' + lm : '', now = dist < 2;
+        const text = now ? w[0].toUpperCase() + w.slice(1) + at : `In ${metres(dist)} m, ${w}${at}`;
+        return { key: `turn:${i}:${now ? 'now' : 'ahead'}`, text, say: text, dist }; } }
+    dist += toM(Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][2] - pts[i][2])); }
+  // no turn left: the destination, ahead or to one side of the last stretch
+  const last = pts[pts.length - 1], prev = pts.length > 1 ? pts[pts.length - 2] : null, g = goal && goal.pos;
+  let where = 'ahead'; if (g && prev) { const lg = [last[0] - prev[0], last[2] - prev[2]], to = [g[0] - last[0], g[2] - last[2]];
+    if (Math.hypot(lg[0], lg[1]) > 1e-6 && toM(Math.hypot(to[0], to[1])) > 0.4) { const d = ang(lg, to); if (Math.abs(d) > 35) where = 'on your ' + side(d); } }
+  const text = dist < 2 ? `${name} is here, ${where}` : `Go straight ${metres(dist)} m. ${name} is ${where}`;
+  return { key: 'end:' + (dist < 2 ? 'here' : 'ahead'), text, say: text, dist }; }

@@ -328,3 +328,16 @@ test('one taped length sets the scale; more taped lengths make the accuracy shee
   assert.equal(a.worst_cm, 1.5); assert.ok(Math.abs(a.mean_abs_pct - 1.05) < 0.11); assert.equal(C.accuracy(null, []).mean_abs_pct, null);
   assert.equal(C.fmtLen(0.923), '92 cm'); assert.equal(C.fmtLen(3.456), '3.46 m');
 });
+
+test('next instruction in words: turns with landmarks, facing the wrong way, the destination side', () => {
+  const pts = [[0, 0, 0], [4, 0, 0], [4, 0, 3]], places = [{ name: 'Panel 2', pos: [4.5, 1, -0.5] }, { name: 'Exit', pos: [4, 1, 3.2] }], goal = { name: 'Exit', pos: [3.2, 1, 3.2] };
+  assert.equal(C.nextTurn(pts, [0, 0], [1, 0], places, goal).text, 'In 4 m, turn right at Panel 2');       // the goal never names a turn
+  assert.equal(C.nextTurn(pts, [3, 0], [1, 0], places, goal).text, 'Turn right at Panel 2');
+  assert.equal(C.nextTurn(pts, [0, 0], [-1, 0], places, goal).text, 'Turn around');
+  assert.equal(C.nextTurn(pts, [0, 0], [0, -1], places, goal).text, 'Turn right');                          // looking -z: +x is right
+  assert.equal(C.nextTurn([[4, 0, 0], [4, 0, 3]], [4, 0], [0, 1], places, goal).text, 'Go straight 3 m. Exit is on your right');
+  assert.equal(C.nextTurn([[0, 0, 0], [4, 0, 0], [4, 0, -3]], [0, 0], [1, 0], [], goal).text, 'In 4 m, turn left');
+  assert.equal(C.nextTurn([[0, 0, 0], [4, 0, 0], [8, 0, 1]], [0, 0], [1, 0], [], { name: 'Door', pos: [8, 0, 1] }).text, 'Go straight 8 m. Door is ahead');   // 14 degrees: no turn
+  assert.equal(C.nextTurn([[0, 0, 0], [2, 0, 0], [2, 0, 2]], [0, 0], [1, 0], [], null, (x) => x * 2).text, 'In 4 m, turn right');   // the taped scale
+  assert.equal(C.nextTurn([[0, 0, 0]], [0, 0], [1, 0], [], null), null);
+});

@@ -142,9 +142,15 @@ extra3d = (g, pr) => { if (R && R.pts && R.pts.length > 1) { g.beginPath(); R.pt
 let stepFree = false; try { stepFree = localStorage.getItem('nammaStepFree') === '1'; } catch (e) {}
 const bar = $('nm-route'), rname = $('nm-rname'), rdist = $('nm-rdist'), rarr = $('nm-rarr'), rview = $('nm-rview'), rgo = $('nm-rgo'), pathEl = $('nm-path'), ribH = pathEl.children[0], chH = pathEl.children[1], ribV = pathEl.children[2], chV = pathEl.children[3], behind = $('nm-behind');
 let R = null, arrived = null, lastPlan = 0, lastAt = null;
+// spoken turns (12 Dec): off until the visitor presses Voice; each instruction once, at most one every 2.5 s, the browser's own voice
+const rnext = $('nm-rnext'), rsay = $('nm-rsay'); let sayOn = store.get('nammaTurnVoice') === '1', sayKey = null, sayT = 0;
+function speakTurn(text) { const sy = window.speechSynthesis; if (!sayOn || !sy || !text) return true; if (Date.now() - sayT < 2500) return false; sayT = Date.now();   // false: too soon, try again
+  try { sy.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.rate = 1.05; sy.speak(u); } catch (e) {} return true; }
+const sayUi = () => { rsay.classList.toggle('on', sayOn); rsay.setAttribute('aria-pressed', String(sayOn)); }; sayUi();
+rsay.onclick = (e) => { e.stopPropagation(); sayOn = !sayOn; store.set('nammaTurnVoice', sayOn ? '1' : '0'); sayUi(); sayT = 0; if (sayOn) speakTurn(rnext.textContent || 'Voice on'); else try { window.speechSynthesis.cancel(); } catch (x) {} };
 const ARRIVE = 1.0, BAND = 0.55;                                                           // metres: arrival distance, the band's width
 //                                                                         // metres from the end point
-function stopRoute(silent) { stopAuto(); if (!silent) stopGlide(); goal = null; R = null; bar.style.display = 'none'; [ribH, chH, ribV, chV].forEach((x) => x.setAttribute('d', '')); behind.style.display = 'none'; plans.forEach((pl) => pl.line.setAttribute('points', '')); drawDots(); if (!silent && fp.style.display === 'flex' && mode === '3d') draw3d(); }
+function stopRoute(silent) { sayKey = null; if (rnext) rnext.textContent = ''; stopAuto(); if (!silent) stopGlide(); goal = null; R = null; bar.style.display = 'none'; [ribH, chH, ribV, chV].forEach((x) => x.setAttribute('d', '')); behind.style.display = 'none'; plans.forEach((pl) => pl.line.setAttribute('points', '')); drawDots(); if (!silent && fp.style.display === 'flex' && mode === '3d') draw3d(); }
 function startRoute(t) { arrived = null; goal = t; R = null; lastPlan = 0; lastAt = null; rname.textContent = t.name; rdist.textContent = ''; rview.style.display = t.view != null ? '' : 'none';
   hideAct(); if (rlink) { const lt = linkText(t); rlink.textContent = lt; rlink.style.display = lt ? '' : 'none'; }
   bar.style.display = 'flex'; drawDots(); if (!tick(true)) return false;
@@ -167,6 +173,9 @@ function tick(force) { if (!goal) return false; const c = camState(); if (!c) re
   if (R && R.fine) R.hid = hiddenParts(R.fine, [c.x, c.z], inOutline(c.x, c.z) ? walls : [], nav);                     // which of it is behind a wall from here
   const nx = R && R.pts ? (R.pts.find((p) => Math.hypot(p[0] - c.x, p[2] - c.z) > 0.6) || R.pts[R.pts.length - 1]) : [e[0], 0, e[1]];      // the next turn: where the arrow points
   rarr.style.transform = `rotate(${(Math.atan2(nx[2] - c.z, nx[0] - c.x) - Math.atan2(c.fz, c.fx)) * 180 / Math.PI}deg)`;
+  if (R && R.pts) { const t = nextTurn(R.pts, [c.x, c.z], [c.fx, c.fz], pois, { name: goal.name, pos: goal.pos || [e[0], 0, e[1]] }, M);   // the next turn, in words (12 Dec)
+    const busy = auto || gl, show = t && !(busy && t.key.startsWith('face:')); rnext.textContent = show ? t.text : '';
+    if (show && t.key !== sayKey && speakTurn(t.say)) sayKey = t.key; } else rnext.textContent = '';
   let level = true; if (nav && nav.floor && R && R.pts && window.viewer && window.viewer.state.cameraMode === 'walk') { const w = window.nammaWalk, eh = w ? (w.eyeHeight || 1.3) + (w.hoverHeight || 0.2) : 1.5;
     level = Math.abs(c.y - eh - R.pts[R.pts.length - 1][1]) < 1.2; }                                              // standing a floor above or below it is not there
   if (d <= ARRIVE && len <= ARRIVE + 1.5 && level) { const t = goal; stopRoute(true); arrived = t; if (linkText(t)) showAct(t); else toast(`You have reached your destination: ${t.name}`, true, 6000);   // a place with a link: its own bar says so, with the button setTimeout(() => { if (arrived === t) arrived = null; }, 6000);

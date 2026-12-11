@@ -125,7 +125,7 @@ OVERLAY = """<style>
   #nm-route{position:fixed;left:50%;top:calc(max(16px,env(safe-area-inset-top)) + 48px);transform:translateX(-50%);z-index:12;display:none;align-items:center;gap:10px;padding:6px 6px 6px 12px;border-radius:16px;font-size:13px;max-width:calc(100vw - 32px)}
   #nm-route .arr{width:26px;height:26px;flex:none;color:var(--nm-acc);transition:transform .2s} #nm-route .arr svg{display:block;width:26px;height:26px;fill:currentColor}
   #nm-route b{display:block;color:var(--nm-light);max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #nm-route small{color:var(--nm-dark)}
-  #nm-route>span:nth-child(2){min-width:0} #nm-route .nm-pill{height:28px;padding:0 10px;font-size:12px;white-space:nowrap;flex:none} #nm-rsf.on{background:var(--nm-acc);color:#111}
+  #nm-route>span:nth-child(2){min-width:0} #nm-route .nm-pill{height:28px;padding:0 10px;font-size:12px;white-space:nowrap;flex:none} #nm-rsf.on{background:var(--nm-acc);color:#111} #nm-rsay.on{background:var(--nm-acc);color:#111} #nm-route #nm-rnext{display:block;color:var(--nm-acc);font-weight:600;margin-top:1px} #nm-route #nm-rnext:empty{display:none}
   #nm-toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:35;display:none;padding:14px 20px;border-radius:16px;font-size:15px;color:#fff;text-align:center;width:max-content;max-width:min(88vw,420px);pointer-events:none}
   #nm-toast.ok{border-color:var(--nm-acc);background:rgba(20,20,20,.86)}
   #nm-admin{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:min(88vw,300px);max-height:calc(100vh - 150px);overflow-y:auto;z-index:12;border-radius:16px;padding:12px;font-size:12px;display:flex;flex-direction:column;gap:8px}
@@ -148,7 +148,8 @@ OVERLAY = """<style>
        (measured 29 Nov at 375 x 812: route bar y 630-678, joystick y 620-724) */
     #nm-ms{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 176px)}
     #nm-act{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none} #nm-act span{flex:1} #nm-act b,#nm-act small{max-width:none}
-    #nm-route{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none} #nm-route>span:nth-child(2){flex:1} #nm-route b{max-width:none}
+    #nm-route{left:12px;right:12px;top:calc(max(16px,env(safe-area-inset-top)) + 160px);bottom:auto;transform:none;max-width:none;flex-wrap:wrap;row-gap:6px} #nm-route>span:nth-child(2){flex:1 1 calc(100% - 80px)} #nm-route b{max-width:none}
+    #nm-route>.nm-pill{order:3} #nm-route>.nm-btn{order:2} #nm-route>.nm-pill:not([style*="none"]){margin-left:0}   /* 12 Dec: name, distance and the next turn on the first row, the buttons under them (three pills had crushed the text to nothing) */
     #nm-admin{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 170px);max-height:44vh}}
   /* ---- 10 Dec, UX pass after an independent audit of the trial (laptop 2000x1200, phone 390x844; docs/ROUND3_LOG.md).
      Measured there: 27 controls visible at rest on a laptop, 19 of them under 44 px; four ways to switch spots; three help
@@ -191,8 +192,8 @@ OVERLAY = """<style>
 <svg id="nm-path" aria-hidden="true"><path class="rh"/><path class="ch"/><path class="rv"/><path class="cv"/><path class="qr"/><path class="ob"/></svg><div id="nm-behind">behind this wall</div>
 <div class="nm-ui">
 <div id="nm-pins"></div>
-<div id="nm-route" class="nm-panel"><span class="arr" id="nm-rarr"><svg viewBox="0 0 24 24"><path d="M12 3l7 9h-4.5v9h-5v-9H5z"/></svg></span><span><b id="nm-rname"></b><small id="nm-rdist"></small></span>
-  <button class="nm-pill" id="nm-rsf" style="display:none" title="Routes without steps or steep ramps" aria-pressed="false">Avoid steps</button><button class="nm-pill" id="nm-rgo" style="display:none">Take me there</button><button class="nm-pill on" id="nm-rlink" style="display:none"></button><button class="nm-pill" id="nm-rview" style="display:none">View</button><button class="nm-btn" id="nm-rx" title="Stop the route"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
+<div id="nm-route" class="nm-panel"><span class="arr" id="nm-rarr"><svg viewBox="0 0 24 24"><path d="M12 3l7 9h-4.5v9h-5v-9H5z"/></svg></span><span><b id="nm-rname"></b><small id="nm-rdist"></small><small id="nm-rnext" aria-live="polite"></small></span>
+  <button class="nm-pill" id="nm-rsf" style="display:none" title="Routes without steps or steep ramps" aria-pressed="false">Avoid steps</button><button class="nm-pill" id="nm-rsay" title="Read the turns aloud" aria-pressed="false">Voice</button><button class="nm-pill" id="nm-rgo" style="display:none">Take me there</button><button class="nm-pill on" id="nm-rlink" style="display:none"></button><button class="nm-pill" id="nm-rview" style="display:none">View</button><button class="nm-btn" id="nm-rx" title="Stop the route"><svg width="22" height="22"><g class="s"><use href="#nmCloseIcon"/></g><g class="f"><use href="#nmCloseIcon"/></g></svg></button></div>
 <div id="nm-toast" class="nm-panel" role="status"></div>
 <div id="nm-find"><div id="nm-hits"></div><input id="nm-q" type="search" placeholder="Search the room: sofa, lamp, bag ..." autocomplete="off" aria-label="Search this place"></div>
 <div id="nm-card" class="nm-panel"></div>
