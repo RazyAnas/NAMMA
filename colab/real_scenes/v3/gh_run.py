@@ -9,6 +9,7 @@ RUN.json: n         run counter: change it to start a run (0 = do nothing)
           backend   "modal": run the job on a rented card instead of Kaggle (gpu, hours, image: see big_gpu.py); the inputs
                     are still taken from Kaggle datasets, the tour is built and published here as usual
           runner_env  settings for the tour build on the runner (e.g. {"TOUR_FORMAT": "lod"})
+          places    "gemini" (default when the GEMINI_API_KEY secret exists) or "off"; places_frames (40): frames asked
 Secrets: KAGGLE_API_TOKEN (contents of ~/.kaggle/access_token), HF_TOKEN (write; "Agree" clicked on DL3DV/DL3DV-Benchmark)."""
 import glob, json, os, shutil, subprocess, sys, time
 V = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, V)
@@ -256,6 +257,9 @@ def tour_step():
         os.environ['TOUR_MODEL'] = 'solid/clean.ply'
     except Exception as e: say('clean-up failed, the tour uses the trained model as is:', str(e)[:200])
     run(f'python {FIN}/make_tour.py build {OUT} {OUT}/tour {T}/node_modules/@playcanvas/supersplat-viewer/public {T}/node_modules/.bin/splat-transform')
+    if os.environ.get('GEMINI_API_KEY') and cfg.get('places', 'gemini') == 'gemini':       # places named by Gemini, placed on the mesh
+        try: run(f'python {FIN}/gemini_places.py {OUT} {OUT}/tour {int(cfg.get("places_frames", 40))}')   # (final/gemini_places.py)
+        except Exception as e: say('Gemini places failed; the tour is published without them:', str(e)[:200])
     say('tour built:', json.load(open(f'{OUT}/tour/tour.json')))
 
 stage('publishing')

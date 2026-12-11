@@ -938,6 +938,10 @@ def plan(examples, data, run, tour):
     room_collision(pts, h, f'{tour}/room_collision.glb')
     # cameras in room coordinates, in walk order (Parser sorts the frame names = video order)
     K = p.Ks_dict[p.camera_ids[0]]; Wd, Hd = p.imsize_dict[p.camera_ids[0]]
+    try:                                       # every filmed camera in room metres (gemini_places.py lifts what it names onto the mesh)
+        np.savez(f'{run}/cams_room.npz', pos=cam, rot=np.einsum('ij,njk->nik', R, C[:, :3, :3]), K=np.asarray(K, float), size=[Wd, Hd],
+                 images=np.array([os.path.abspath(x) for x in p.image_paths]))
+    except Exception as e: print('room cameras not saved:', str(e)[:120], flush=True)
     fov = lens_fov(Wd, K[0, 0])                                                            # HORIZONTAL (27 Nov: the 1 Nov fix was lost in a revert)
     cs, fs = smooth(cam, r), smooth(fwd, r); fs /= np.linalg.norm(fs, axis=1, keepdims=True)
     look = 0.25 * float(np.linalg.norm(hi[[0, 2]] - lo[[0, 2]]))                            # look-at distance ~ quarter of the room
