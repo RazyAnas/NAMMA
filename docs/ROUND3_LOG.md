@@ -793,3 +793,27 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 2. Send `docs/pitch/NAMMA_Final_Study_Guide.pdf` to Faraz, Suryansh and Raj (it is not in git). It replaces the six `.md` guides.
 3. The details form: each member, by Sunday 13 Dec.
 4. Still open from before: the exact taped scale; both viewer versions on an iPhone and an Android phone; the AR phone test.
+
+### 11 Dec (evening): paid cards dropped; camera stage; 4K on free Kaggle
+- **Owner:** skip paid GPUs ("each model can cost us around 50-60 rupee or rn free"); fix the camera-stage time; the Gemini key
+  is now a repository secret (GEMINI_API_KEY, added 16:14 UTC), so the next tours get places named by Gemini.
+- **Camera stage, where the 21.2 min went (26 Nov switch room, sfm.log timestamps):** look-alike frames + points 0.9 min,
+  matching 4,557 pairs 7.4 min (about 10 pairs a second on a T4), checking + solve 6.0 min, then a second full solve 6.3 min
+  that only added 6 frames (298 of 300 were already in the larger of 2 pieces).
+- **Changed (commit 2792b7a):** the second solve now runs only when the largest model misses over 5 % of frames
+  (budget.refill_needed; the house's 10 % still gets it); LightGlue's documented half-precision option (`mp`, SFM_MP=0 turns it
+  off); sfm_report.json records each step's minutes. **Run 6** (fast.yml, first account) repeats the 26 Nov switch-room run with
+  these changes, and is the first run with Gemini places. Not measured yet.
+- **4K on a free T4 (owner: "check how we can do 4k runs on kaggle"):** the switch room's video is 1080p, so it cannot show 4K
+  gains; the DL3DV test room (DL3DV-Benchmark #44, 4K phone video, testing only) can. A whole 4K frame does not fit a T4 with
+  more splats (1,920 px with 3 M splats took 3x as long and looked worse), so the trainer now reads the picked frames again at
+  the video's own size (frames.full_size, run.py FULL_RES=1) and, from half-way, trains on random 1,024 px crops of them
+  (fast_patch token crop<P>_<f>, NM_CROP; gsplat's own patch_size idea, done in the trainer so the colour grid and the SfM depth
+  samples move with the window). Each crop costs about what a whole 1,440 px frame costs. Camera solve, scores, mesh and tour
+  keep the 1,440 px frames. New score: v3_qa.full_size renders the held-out frames at full size (fullsize_psnr_raw, and the
+  most textured 1,024 px square: fullsize_detail_psnr_raw, qa_detail_full.jpg).
+- **4K run 1** (big.yml, second Kaggle account, kernel namma-4k): same frames and cameras for full (crops, 3 M splats) and base
+  (today's 1,440 px quality recipe, 1.5 M). Tests: 51 pass locally; the PyTorch ones (crop window, depth samples) run on GitHub
+  before the Kaggle push. Not verified yet: anything on a GPU.
+- **Cost per model on Kaggle: Rs 0** (about 30 free GPU hours a week per account, two accounts).
+

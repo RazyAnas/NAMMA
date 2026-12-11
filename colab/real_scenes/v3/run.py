@@ -31,6 +31,7 @@ CAP_FULL, CAP_PREVIEW = 1_500_000, 1_000_000                                    
 VARIANTS = json.loads(os.environ.get('VARIANTS', json.dumps([['preview', PREVIEW, CAP_PREVIEW], ['full', FULL, CAP_FULL]])))
 RUN = time.strftime('%Y%m%d-%H%M')
 D = f'{W}/data'                                                                            # COLMAP layout: images/ + sparse/0
+DFULL = f'{W}/data_full'                                                                  # FULL_RES=1: the same frames at the video's size (crop training)
 
 def sh(c, check=False):
     print(f'\n[{time.time()-T0:5.0f}s] $ {c[:160]}', flush=True); r = subprocess.call(c, shell=True, executable='/bin/bash')
@@ -260,6 +261,14 @@ else:
                 for x in ('sfm_report.json', 'sfm.npz'): shutil.copy(f'{W}/sfm_first_{x}', f'{W}/sfm/{x}')
                 for a in added: os.remove(f'{D}/images/{a}')
             n = count()
+    if os.environ.get('FULL_RES') == '1' and PICK and not os.path.isdir(src):              # full-size frames for crop training
+        t_fs = time.time(); k = fw = fh = 0                                                  # (fast_patch NM_CROP; 11 Dec), before the
+        try:                                                                                 # candidates' frame numbers are deleted
+            k, fw, fh = frames.full_size(src, CAND, f'{D}/images', f'{DFULL}/images')
+            if max(fw, fh) <= LONG * 1.1: say(f'the video is {fw}x{fh}: no larger than the training frames, no full-size frames'); shutil.rmtree(DFULL, ignore_errors=True)
+            else: os.symlink(f'{D}/sparse', f'{DFULL}/sparse'); say(f'full-size frames for crop training: {k} at {fw}x{fh} in {(time.time() - t_fs) / 60:.1f} min')
+        except Exception as e: say('full-size frames failed, crops are off:', str(e)[:200]); shutil.rmtree(DFULL, ignore_errors=True)
+        CLK.mark('full-size frames', t_fs, frames=k, size=f'{fw}x{fh}')
     shutil.rmtree(CAND, ignore_errors=True)
     sfm_min = round((time.time() - t_sfm) / 60, 1); CLK.mark('cameras', t_sfm, tries=sfm_tries, predicted_min=round(budget.sfm_minutes(n), 1))
     try: shutil.copytree(f'{W}/sfm', f'{O}/sfm_work', dirs_exist_ok=True); shutil.copy(f'{W}/sfm.log', O)   # a retry continues from here
@@ -418,13 +427,13 @@ def start(name, steps, cap, gpu, kind='gs'):
         # MCMC refreshes splats until step 25k whatever the length: keep run 4's share (25k of 30k) on longer runs (the house's
         # 71.8k steps ran 47k without a refresh). Shorter runs keep the stock setting they were measured with.
         rs = f' --strategy.refine-stop-iter {budget.refine_stop(steps)}' if steps > 30000 else ''
-        fr = fast_patch.recipe(kind, steps, FBG, DENSE_NPZ) if FASTP else None
+        fr = fast_patch.recipe(kind, steps, FBG, DENSE_NPZ, DFULL if os.path.isdir(f'{DFULL}/images') else None) if FASTP else None
         cmd = (f'cd {EX} && NM_DEADLINE={TRAIN_END:.0f} CUDA_VISIBLE_DEVICES={gpu} {pr}{PP}:$PYTHONPATH python simple_trainer.py mcmc --data-dir {D} '
                f'--data-factor 1 --result-dir {res} --max-steps {steps} --eval-steps {steps} --save-steps {ss} --ply-steps {steps} --save-ply '
                f'--disable-viewer --use-bilateral-grid {DEPTH} --strategy.cap-max {cap}{po}{rs}')
         if fr:                                 # fast recipe: gsplat's 30k-step schedules (colour detail, splat refresh, eval, save)
             N = fast_patch.NOMINAL             # shrunk together to `steps` by --steps-scaler; one save at the end (short runs)
-            cmd = (f'cd {EX} && NM_DEADLINE={TRAIN_END:.0f} {fr["env"]} CUDA_VISIBLE_DEVICES={gpu} {pr}{PP}:$PYTHONPATH python simple_trainer.py mcmc --data-dir {D} '
+            cmd = (f'cd {EX} && NM_DEADLINE={TRAIN_END:.0f} {fr["env"]} CUDA_VISIBLE_DEVICES={gpu} {pr}{PP}:$PYTHONPATH python simple_trainer.py mcmc --data-dir {fr.get("data") or D} '
                    f'--data-factor 1 --result-dir {res} --max-steps {N} --eval-steps {N} --save-steps {N} --ply-steps {N} --save-ply '
                    f'--steps-scaler {fr["scaler"]:.8f} --disable-viewer {fr["grid"]} {DEPTH} --strategy.cap-max {cap}{po} {fr["flags"]}' + (' --disable-video' if SPEED or FAST else ''))   # no fly-through video
             if fr['notes']: say(name, 'recipe notes:', fr['notes'])
@@ -489,7 +498,7 @@ def finish(j):
     if j['kind'] == '2dgs':                                                              # its mesh is made at the end (needs full's level)
         st = sorted(glob.glob(f"{j['res']}/stats/val_step*.json"))
         if st: m = json.load(open(st[-1])); json.dump({k: round(v, 3) for k, v in m.items() if isinstance(v, float)}, open(f'{out}/metrics.json', 'w'))
-    else: sh(f"cd {EX} && CUDA_VISIBLE_DEVICES={j['gpu']} python {F}/v3_qa.py {EX} {D} {j['res']} {out}")
+    else: sh(f"cd {EX} && {('QA_FULL=' + DFULL + ' ') if os.path.isdir(DFULL + '/images') else ''}CUDA_VISIBLE_DEVICES={j['gpu']} python {F}/v3_qa.py {EX} {D} {j['res']} {out}")
     st_ = sorted(glob.glob(f"{j['res']}/stats/train_step*_rank0.json"))                     # the trainer's own clock: training only,
     try: tr = json.load(open(st_[-1])) if st_ else {}                                       # without loading, eval and the fly-through
     except Exception: tr = {}
@@ -524,7 +533,8 @@ for n_ in list(S):                               # 11 Dec: how many splats the t
             if S[n_]['churn'] > 0.05: say(f"WARNING {n_}: {S[n_]['churn']:.0%} of the splats were re-placed at the last refresh: the splat cap is too high for these frames")
     except Exception as e: say('churn not read:', type(e).__name__, str(e)[:100])
 if TIMES:                                        # minutes of pure training per model, beside its held-out scores
-    keys = ('heldout_psnr_exposure_fair', 'heldout_ssim_exposure_fair', 'heldout_psnr', 'heldout_ssim', 'heldout_lpips', 'needle_fraction', 'pass')
+    keys = ('heldout_psnr_exposure_fair', 'heldout_ssim_exposure_fair', 'heldout_psnr', 'heldout_ssim', 'heldout_lpips', 'needle_fraction', 'pass',
+            'fullsize_psnr_raw', 'fullsize_detail_psnr_raw')
     runs = {n: dict(t, **{k: S.get(n, {}).get(k) for k in keys}) for n, t in TIMES.items()}
     json.dump(dict(frames=len(os.listdir(f'{D}/images')), fused_grid=FBG, dense=bool(DENSE_NPZ), bench=BENCH_OUT, runs=runs,
                    reference=os.environ.get('SPEED_REF', '')), open(f'{O}/speed_report.json', 'w'), indent=1)

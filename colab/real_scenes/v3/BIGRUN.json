@@ -1,8 +1,6 @@
 {
- "n": 0,
- "backend": "modal",
- "gpu": "A100-80GB",
- "hours": 4.5,
+ "n": 1,
+ "backend": "kaggle",
  "source": "dl3dv-video:389a460ca1995e0658e85fe8e6b520b4e88b370cd6710dfe728b1564bba31aee",
  "env": {
   "NAMMA_REF": "round3/finale",
@@ -10,14 +8,17 @@
   "FAST_DEPS": "1",
   "NFRAMES": "auto",
   "FAST_FRAMES": "420",
-  "LONG": "2880",
+  "LONG": "1440",
   "OBJECTS": "0",
-  "VARIANTS": "[[\"full\", 42000, 4000000, \"fbg+dense+prior\"]]"
+  "FULL_RES": "1",
+  "VARIANTS": "[[\"full\", 28000, 3000000, \"fbg+dense+prior+crop1024_0.5\"], [\"base\", 28000, 1500000, \"fbg+dense+prior\"]]"
  },
  "runner_env": {
   "TOUR_FORMAT": "lod"
  },
  "scene": "the 37 m2 test room of runs 4 and 6 (DL3DV-Benchmark #44, its original 4K phone video; non-commercial data, testing only)",
- "how": "set n to a new number and push to round3/finale: .github/workflows/big.yml -> gh_run.py (backend modal) -> big_gpu.py -> modal_app.py -> v3/run.py. Needs the repository secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET.",
- "note": "NOT STARTED (n = 0). First full-resolution run (11 Dec), settings from the recipe research of 11 Dec: MCMC with a fixed cap and a fixed schedule (no published evidence for early stopping of 3DGS; the learning rate decays over exactly max_steps). Cap 4 M: indoor gains continue past 3 M (gsplat MCMC on Mip-NeRF 360 Room: 1/2/3 M = 32.01/32.34/32.40 dB), it stays under the 6 M limit with no relocation crash on gsplat 1.5.3 (issue #1040), and matches the viewer's default desktop budget. Steps 42,000 = 30,000 x 420 frames / 300 (LichtFeld's scaling). 2,880 px is not proven better for phone video; this run is what shows it, against run 4 of the same room (1,440 px, 1.5 M, T4). No --antialiased: the tour's viewer (1.42) has no anti-aliasing switch, and training and viewing must match. Colour grid kept until run 5 compares it with PPISP. Hours 4.5 on the card (run.py stops 0.3 h before), so the 6-hour GitHub job keeps time for the tour."
+ "how": "set n to a new number and push to round3/finale: .github/workflows/big.yml -> gh_run.py -> Kaggle (backend kaggle: second account, KAGGLE_TOKEN_BACKUP) or Modal (backend modal: MODAL_TOKEN_ID / MODAL_TOKEN_SECRET) -> v3/run.py",
+ "note": "4K run 1 (11 Dec), free Kaggle T4s on the second account: the DL3DV 4K phone video (non-commercial data, testing only). Same frames and cameras for both models. full = whole frames at 1,440 px for the first half, then random 1,024 px crops of the full-size frames (fast_patch NM_CROP, run.py FULL_RES), 3 M splats; base = today's quality recipe at 1,440 px, 1.5 M splats. Scored at 1,440 px (heldout_*) and at the video's full size (fullsize_*, v3_qa.full_size, qa_detail_full.jpg). The tour is built from full.",
+ "kernel": "namma-4k",
+ "only_if_idle": true
 }

@@ -53,6 +53,7 @@ jobs:
             out/*/metrics.json
             out/*/qa_sheet.jpg
             out/*/qa_detail.jpg
+            out/*/qa_detail_full.jpg
             out/*/train.log
             out/tour/tour.json
           if-no-files-found: ignore

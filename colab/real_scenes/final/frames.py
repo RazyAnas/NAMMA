@@ -197,7 +197,7 @@ def from_video_smart(video, out, cap=1000, long_side=1200, total=0, fps=30.0, ra
     print(f'frames: motion-aware, {total} video frames, windows of {win}, ffmpeg decode on', 'GPU (NVDEC)' if hw else 'CPU (all cores)', flush=True)
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-threads', '0', *hw, '-i', video, '-vf', vf, '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'],
                          stdout=subprocess.PIPE, bufsize=size * 4)
-    S, M, best, bs, mo, prev, i = [], [], None, -1.0, 0.0, None, 0
+    S, M, A, best, bs, bi, mo, prev, i = [], [], [], None, -1.0, 0, 0.0, None, 0      # A: video frame number of each candidate
     th = max(8, round(64 * h / w))
     while True:
         buf = p.stdout.read(size)
@@ -207,9 +207,9 @@ def from_video_smart(video, out, cap=1000, long_side=1200, total=0, fps=30.0, ra
         t = cv2.resize(g, (64, th), interpolation=cv2.INTER_AREA).astype(np.float32); t -= t.mean()      # auto-exposure steps are not motion
         if prev is not None: mo += float(np.abs(t - prev).mean())
         prev = t
-        if sc > bs: best, bs = f.copy(), sc
+        if sc > bs: best, bs, bi = f.copy(), sc, i
         if (i + 1) % win == 0:
-            save(best, f'{cand}/{len(S):05d}.jpg', long_side); S.append(float(bs)); M.append(mo); best, bs, mo = None, -1.0, 0.0
+            save(best, f'{cand}/{len(S):05d}.jpg', long_side); S.append(float(bs)); M.append(mo); A.append(bi); best, bs, mo = None, -1.0, 0.0
         i += 1
     p.stdout.close(); p.kill(); p.wait()
     if not S: return 0, {}
@@ -220,8 +220,41 @@ def from_video_smart(video, out, cap=1000, long_side=1200, total=0, fps=30.0, ra
     rep = dict(mode='smart', video_frames=total, fps=round(fps, 2), seconds=round(dur, 1), active_seconds=round(dur * info['active'], 1),
                window=win, candidates=len(S), frames=len(kept), dropped_blurred=info['dropped_blurred'],
                too_fast_s=sec(info['fast'])[:40], blurry_s=sec(info['blurry'])[:40], kept=kept)
-    json.dump(dict(rep, sharp=[round(x, 1) for x in S], motion=[round(x, 3) for x in M]), open(f'{cand}/pick.json', 'w'))
+    json.dump(dict(rep, sharp=[round(x, 1) for x in S], motion=[round(x, 3) for x in M], at=A, video=os.path.abspath(video)), open(f'{cand}/pick.json', 'w'))
     return len(kept), rep
+
+
+def full_size(video, cand, frames_dir, out, read=None, wh=None):
+    """The same frames as `frames_dir` (named by candidate number, from from_video_smart) again, at the video's own size (only the
+    band repair, if any), into `out`: for training on full-size crops (run.py FULL_RES, fast_patch NM_CROP). One more decode
+    pass; frames are found by the video frame number pick.json keeps for each candidate. Returns (frames written, width, height)."""
+    import json, subprocess, tempfile, numpy as np
+    pk = json.load(open(f'{cand}/pick.json')); at = pk.get('at')
+    if not at: return 0, 0, 0
+    want = {}
+    for nm in sorted(os.listdir(frames_dir)):
+        if nm.endswith('.jpg') and nm[:5].isdigit() and int(nm[:5]) < len(at): want[int(at[int(nm[:5])])] = nm
+    if not want: return 0, 0, 0
+    os.makedirs(out, exist_ok=True); vf = _vf(100000)
+    if wh: w, h = wh                                                                     # (tests)
+    else:
+        with tempfile.TemporaryDirectory() as td:
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', video, '-vf', vf, '-frames:v', '1', f'{td}/f.png'], check=True)
+            h, w = cv2.imread(f'{td}/f.png').shape[:2]
+    size = w * h * 3; last = max(want); k = 0
+    if read is None:
+        hw = ['-hwaccel', 'cuda'] if subprocess.run(['ffmpeg', '-v', 'error', '-hwaccel', 'cuda', '-i', video, '-t', '1', '-f', 'null', '-'],
+                                                     capture_output=True).returncode == 0 else []
+        p = subprocess.Popen(['ffmpeg', '-v', 'error', '-threads', '0', *hw, '-i', video, '-vf', vf, '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-'],
+                             stdout=subprocess.PIPE, bufsize=size * 2)
+        read = p.stdout.read
+    else: p = None
+    for i in range(last + 1):
+        buf = read(size)
+        if len(buf) < size: break
+        if i in want: cv2.imwrite(f'{out}/{want[i]}', np.frombuffer(buf, np.uint8).reshape(h, w, 3), [cv2.IMWRITE_JPEG_QUALITY, 95]); k += 1
+    if p is not None: p.stdout.close(); p.kill(); p.wait()
+    return k, w, h
 
 
 def add_candidates(cand, out, names, around=2, most=0):

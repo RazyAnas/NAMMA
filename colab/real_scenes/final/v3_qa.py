@@ -105,6 +105,9 @@ def main(examples, data, result, out):
                    heldout_psnr_exposure_fair=r('cc_psnr'), heldout_ssim_exposure_fair=r('cc_ssim', 3),   # bilateral grid on: colour-matched
                    needle_fraction=round(needle, 3), flat_fraction=round(flat, 3), offpath_coverage=round(float(np.mean(alphas)), 3))
     metrics['pass'] = bool((metrics['heldout_psnr_exposure_fair'] or metrics['heldout_psnr'] or 0) >= 28 and needle < 0.1)
+    if os.environ.get('QA_FULL') and os.path.isdir(os.path.join(os.environ['QA_FULL'], 'images')):
+        try: metrics.update(full_size(os.environ['QA_FULL'], render, out, Parser, Dataset))
+        except Exception as e: metrics['fullsize_error'] = str(e)[:200]; print('full-size check failed:', e, flush=True)
     json.dump(metrics, open(f'{out}/metrics.json', 'w'), indent=1); print('METRICS', json.dumps(metrics), flush=True)
     floor = float(np.percentile(pts @ up, 2))                                         # floor = lowest dense layer of SfM points
     json.dump(dict(up=up.tolist(), floor=floor, flipped=False), open(f'{out}/nav.json', 'w'))
@@ -113,6 +116,35 @@ def main(examples, data, result, out):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import to_splat, shutil
     to_splat.convert(ply[-1], f'{out}/model.splat', f'{out}/nav.json'); shutil.copy(ply[-1], f'{out}/model.ply')
     return metrics
+
+def textured(g, c):
+    """Top-left corner of the most textured c x c square of picture g (H, W, 3 in 0..1)."""
+    if g.shape[0] <= c or g.shape[1] <= c: return max(0, (g.shape[0] - c) // 2), max(0, (g.shape[1] - c) // 2)
+    e = np.abs(np.diff(g.mean(2), axis=0))[:, :-1] + np.abs(np.diff(g.mean(2), axis=1))[:-1]
+    ii = np.cumsum(np.cumsum(np.pad(e, ((1, 0), (1, 0))), 0), 1); st = max(16, c // 16)
+    ys = np.arange(0, e.shape[0] - c + 1, st); xs = np.arange(0, e.shape[1] - c + 1, st)
+    y, x = np.meshgrid(ys, xs, indexing='ij'); tot = ii[y + c, x + c] - ii[y, x + c] - ii[y + c, x] + ii[y, x]
+    b = int(tot.argmax()); return int(y.flat[b]), int(x.flat[b])
+
+
+def full_size(data_full, render, out, Parser, Dataset, most=24, c=1024):
+    """Detail at the video's own size (QA_FULL = run.py's full-size frame folder, 11 Dec): the held-out frames of the full-size
+    frames, rendered at their size. psnr over the whole frame and over its most textured c x c square (raw colours: the colour
+    grid is not applied, the same for every model); qa_detail_full.jpg = those squares, real | model, at 100 %. A model trained
+    on 1,440 px frames and one trained on full-size crops are compared on exactly these pictures."""
+    p = Parser(data_full, factor=1, normalize=True, test_every=8); vs = Dataset(p, split='val'); C = p.camtoworlds
+    pick = np.linspace(0, len(vs) - 1, min(most, len(vs))).astype(int); whole, det, tiles = [], [], []
+    psnr = lambda a, b: float(10 * np.log10(1.0 / max(1e-10, float(np.mean((a - b) ** 2)))))
+    for n, k in enumerate(pick):
+        d = vs[int(k)]; gt = d['image'].numpy() / 255; im = render(C[vs.indices[int(k)]], d['K'].numpy(), gt.shape[1], gt.shape[0])[0]
+        whole.append(psnr(gt, im)); y, x = textured(gt, min(c, *gt.shape[:2])); cc = min(c, *gt.shape[:2])
+        det.append(psnr(gt[y:y + cc, x:x + cc], im[y:y + cc, x:x + cc]))
+        if n < 3: tiles.append(np.concatenate([gt[y:y + cc, x:x + cc], im[y:y + cc, x:x + cc]], 1))
+    Image.fromarray((np.concatenate(tiles, 0) * 255).astype(np.uint8)).save(f'{out}/qa_detail_full.jpg', quality=92)
+    h, w = vs[0]['image'].shape[:2]
+    return dict(fullsize=f'{w}x{h}', fullsize_views=len(pick), fullsize_psnr_raw=round(float(np.mean(whole)), 2),
+                fullsize_detail_psnr_raw=round(float(np.mean(det)), 2))
+
 
 if __name__ == '__main__':
     main(*sys.argv[1:5])
