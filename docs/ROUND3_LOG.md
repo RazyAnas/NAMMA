@@ -4,7 +4,7 @@ One place for what we must achieve, what the product has, what is done and prove
 **Read section 0 first and update it with every piece of work.** Nothing counts as done without a line under "Proof".
 The dated entries under "Done" are the evidence; section 0 is the summary that must always be true.
 
-## 0. Master register (kept current; last updated 10 Dec, night)
+## 0. Master register (kept current; last updated 11 Dec, evening)
 
 ### 0.1 What we must achieve
 - **Win the final of Techfest IIT Bombay "Namma Space" (sponsor Juspay).** Scoring: field capture 20 %, reconstruction quality
@@ -62,6 +62,8 @@ room (run `20261127-1605`); "new copy" = `tour_r3team`, the copy built on `round
 | Thin (40 %) and lite (25 %) models for phones | `scripts/copy_tour.py` | on | replaced by streamed levels of detail |
 | Streamed levels of detail, loading in the centre with % | `make_tour.py` `head()` (10 Dec) | no | on |
 | Automatic object labels in the scene | `final/objects_job.py` -> `settings.json` | removed on that tour | on (4 labels) |
+| **Guided tour**: walks from place to place on the real routes, faces each thing, shows and reads its note; captions in the assistant's language | `guide_overlay.js` (11 Dec) | no | on in `tour_r3guide` |
+| Assistant that acts: walks you there, turns and looks, measures distances, opens the ruler, starts the tour | `agent_overlay.js` (11 Dec) | older tools | on in `tour_r3guide` |
 
 Outside the tour page, in the repo and not touched in round 3: the website (public works, library, create, sign in with
 Hugging Face, own keys), the Android capture app, the phone studio, the inbox pipeline, panorama-to-3D, generated worlds.
@@ -71,7 +73,7 @@ Hugging Face, own keys), the Android capture app, the phone studio, the inbox pi
 | # | Item | Status (10 Dec, night) |
 |---|---|---|
 | 0 | **Feature parity: every copy has everything the team tour has** | **done for `tour_r3team` (assistant, voice, places, help cards back on); feature check written** |
-| 1 | Hall or floor scale on 15 Dec: `venue` preset from a timed run; second run on the other Kaggle account as insurance | **timing run 3 failed (weights server refused); fixed with four fallbacks; run 4 on Kaggle. No floor-scale numbers yet** |
+| 1 | Hall or floor scale on 15 Dec: `venue` preset from a timed run; second run on the other Kaggle account as insurance | **run 4 measured the stages (11 Dec entry): 2.9 h on Kaggle + 1.9 h queue. Its 2 M splat model fell apart (23.7 dB) and its tour was cut off at 6 h; both causes fixed in code. Run 5 (proven recipe and PPISP at that scale) on Kaggle. No floor-scale tour yet** |
 | 2 | Routes that respect tiers; step-free; nearest exit | code done, tested on synthetic halls; no real stepped scan |
 | 3a | Collision you can trust + walk test | built, published, measured; owner's check pending; low ledges still stop the walker (now it says so) |
 | 3 | First picture on a phone in under 3 s | streamed format live: 26 s -> 7.2 s at phone size on throttled 4G, 3.8-4.0 s on the laptop's line. **3 s not met**; not run on a real phone |
@@ -89,6 +91,10 @@ links · 11 assistant sees beyond the current view · 12 presence as dots · 13 
 **Never built and set aside by the three reviews (nothing existing was removed by this list):** AR avatars, a voice *call*
 between two visitors, see-through walls, screen-off mode, 8th Wall, closure sync, map-format export, more interface languages
 than the assistant's 11, build-time place suggestions, capture-app changes, new trainers.
+
+**Quality of the model itself (owner, 11 Dec):** PPISP built in as a training kind; first measured in run 5. Floater filter
+tried: 0.06 % removed, no visible change. Deblurring and generative repair: nothing usable on our GPUs and licences (table in
+the 11 Dec entry).
 
 ### 0.5 Waiting on the owner or the team
 See the newest "For your approval" and "For you to check" lists at the end of this file.
@@ -553,6 +559,53 @@ voxelization)"; no copy was made. 7b runs the filter as its own pass on the runn
 hall-scale run frees the Kaggle account: one job at a time, and the switch-room video is a private dataset of that account.
 Its settings: `FAST_FRAMES` 420, variants `full` = `fbg+dense+prior` and `ppisp` = `ppisp+dense+prior`, both 28,000 steps,
 1.5 M splats (run 2's recipe, which gave 30.02 dB, so only the camera model differs).
+
+### 11 Dec: timing run 4, the first floor-scale numbers, and what broke
+**Run:** GitHub run 48579949491, Kaggle kernel `namma-speed`, results `20261210-1525` (private). The 17-minute whole-house test
+video (non-commercial data, testing only), candidate preset `venue`.
+
+| Stage | Minutes | Note |
+|---|---|---|
+| Kaggle queue | 115 | 112 on run 3 too: at this hour the account waits about two hours for a GPU |
+| Frames | 41.3 | 1,000 picked from 62,458 video frames |
+| Cameras | 67.9 (predicted 41) | 900 of 1,000 frames placed, in 2 separate pieces: the larger piece was used, so 10 % of the walk is not in the model. NetVLAD weights came from the kept copy on Kaggle (the fix for run 3 worked) |
+| Dense start | 1.6 | |
+| Preview: 7,000 steps, 1 M splats | 11.5 | 26.02 dB / SSIM 0.906, needles 2.7 % |
+| Full: 15,000 steps, 2 M splats | 40.7 | **23.73 dB / SSIM 0.876, needles 24 %, flat 47 %** |
+| Objects | 6.9 | 1 object found |
+| Mesh | 22.0 (predicted 9) | |
+| **Kaggle total** | **175** | 2.9 h, plus the queue: 4.8 h from push to results |
+| Tour build on GitHub | cut off | the pruning pass needed 19 s a view (263 views, 2 M splats); the job hit GitHub's 6-hour limit at view 120 |
+
+**No tour was published from this run.**
+
+**Why the bigger model was worse (from its training log).** The trainer re-places splats that have faded to nothing. In the
+preview about 7 thousand of 1 million were re-placed at each refresh (0.7 %). In the 2 M model the number climbed all run and
+ended at **840 thousand of 2 million every 50 steps (42 %)**: far more splats than these pictures could hold, so the model
+never settled. The switch room's `quality` recipe (1.5 M, full size, needle guard) is the only large recipe with a good
+measured result (30.02 dB), and it had never been tried at this scale.
+
+**Changed because of it (all on `round3/finale`, 152 tests pass; none has run on Kaggle or a runner yet):**
+1. `v3/run.py`: each model's report gets `churn`, the share of splats re-placed at the last refresh, with a warning above 5 %.
+2. `v3/run.py`: the preview takes the full model's place when it is clearly better on the held-back frames (+0.2 dB and LPIPS
+   not worse; the rule the `challenger` variant already had). Run 4 would have shipped the 26.02 dB model.
+3. `final/solidify.py`: splats with opacity under 1/255 are dropped first (never drawn by the trainer or the viewer, so no
+   pixel changes); the view pass gets a time limit and, if it cannot fit, is skipped with a note instead of losing the tour.
+4. `v3/gh_run.py` + `.github/workflows/fast.yml`: a job that comes back from Kaggle after 4 hours hands results and tour to a
+   follow-up job with a fresh 6 hours (the production workflow already had follow-up jobs; the fast one did not).
+
+**For Day 1 this means:** start the run the minute the video is uploaded (two hours of queue), and expect about five hours to
+a first floor-scale tour with this recipe; the 40 hours until the pitch leave room for about three more attempts per account.
+**Open:** 10 % of the frames were lost at the camera solve; the capture guide's rule (walk through every doorway in and
+out, close the loop) is what prevents it, and it has not been tested by us on a real floor.
+
+### 11 Dec: run 5, the proven recipe and PPISP at floor scale (started 13:17 UTC)
+GitHub run 48790468996, kernel `namma-venue`. Run 4's 900 frames and cameras reused (no decode, no solve), the same 113
+frames held back, so the scores compare directly with run 4's 26.02 dB (preview) and 23.73 dB (full).
+- `full`: `fbg+dense+prior`, 28,000 steps, 1.5 M splats, full size: the switch room's `quality` recipe unchanged.
+- `ppisp`: the same with PPISP in place of the colour grid (`final/ppisp_patch.py`): its first run on a GPU.
+- **Result: not in yet.** To read: `psnr` (what the viewer draws), `cc_psnr` (colour-corrected, like for like), `isp_psnr`
+  for PPISP, `churn`, needles, and the two quality sheets by eye.
 
 ## For the owner (10 Dec, night)
 

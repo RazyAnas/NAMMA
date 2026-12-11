@@ -72,7 +72,7 @@
     "FAST_FRAMES": "300",
     "VARIANTS": "[[\"full\", 15000, 2000000, \"fbg+res0.5_0.6+dense\"], [\"preview\", 7000, 1000000, \"fbg+res0.5_0.6+dense\"]]"
    },
-   "note": "CANDIDATE for Round 3 Day 1 (10 Dec, branch round3/finale; not measured yet): a hall or several rooms. The fast recipe with 2 M splats for 'full' (15,000 steps) on one T4 and a 7,000-step, 1 M splat 'preview' on the other at the same time; 300 frames per 5 minutes of walking, at most 1,000. Timing run 3 (v3/FASTRUN.json, the 17-minute whole-house test video) measures its stages; the numbers go here and into docs/ROUND3_LOG.md before anyone relies on it."
+   "note": "NOT READY (11 Dec). Timing run 4 measured this candidate on the 17-minute whole-house test video: queue 115 min, frames 41, cameras 68 (900 of 1,000 frames), preview 11.5 (26.02 dB), full 40.7 (23.73 dB: its 2 M splats fell apart, 42 % re-placed at every refresh), objects 7, mesh 22; 175 min on Kaggle. Do not use the 2 M splat 'full' of this preset. Run 5 measures the switch room's quality recipe (1.5 M, full size, needle guard, 28,000 steps) on the same frames; the preset is rewritten from its numbers. docs/ROUND3_LOG.md, 11 Dec."
   }
  }
 }
