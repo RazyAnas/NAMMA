@@ -817,3 +817,24 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   before the Kaggle push. Not verified yet: anything on a GPU.
 - **Cost per model on Kaggle: Rs 0** (about 30 free GPU hours a week per account, two accounts).
 
+### 11 Dec (night): latest open releases, Sep-Dec 2026 (three searches, primary sources opened)
+- **Owner:** "look latest open sourced or open weighted update today present day that we can implement".
+- **Fits before the finale (ranked):**
+  1. Photo-true view (ours to build, about a day): when the visitor stops at a filmed position, the real frame fades in over
+     the splat. Search found NO open browser implementation (IBGS, WebSplatter, SPHR checked), so it would be ours.
+  2. Text-aware training, the idea of STRinGS (WACV 2026, code Feb 2026, Inria non-commercial licence): text regions refined
+     first; OCR error 0.148 -> 0.106 on their indoor text scenes, 0.157 -> 0.123 on DL3DV, PSNR 28.85 -> 29.00. Port into our
+     gsplat patch with text boxes from Gemini; not a drop-in.
+  3. Viewer and converter upgrade: SuperSplat viewer 1.44.0 (26 Nov) on engine 2.24.x (anti-aliasing from the file, finer sort
+     for near splats), splat-transform 3.13.1 (2 Dec, streamed SOG v3). No published quality cost for SOG; measure our own.
+  4. Walkable collision from splat-transform 3.13.1 (voxels + interior flood fill + walking capsule -> collision.glb) and Recast
+     (recast-navigation-js, already ours). No accuracy numbers; stairs not stated.
+  5. AR positioning from the camera: WebXR raw camera access + matching against our own camera-solve map (arXiv 2611.23697,
+     18 Nov 2026: matching against posed reference images beats VGGT, Pi3X, MapAnything, DA3 at fine thresholds). Needs a GPU
+     server during the demo; raw-camera-access Chrome version unverified.
+- **Not now:** gsplat main 1.6.0 (untagged; no quality numbers); LoopMap (better cameras, splats not better: 26.36 vs 27.84 dB);
+  NVIDIA Fixer/Harmonizer (driving data, Ampere+); World Labs Atlas (weights not released, "early 2027"); Molmo3 (3 Dec, code
+  "coming soon"); DIGS, PanoGraphGS, FastForward, KeyLoc (no code).
+- **Do not:** add a deblurring model trained on GoPro data ("Deblurring Is Solved", arXiv 2612.10878: correlation -0.02 between
+  GoPro and real-blur scores; the best GoPro model is worse than the untouched input on real blur). Keep picking sharp frames.
+
