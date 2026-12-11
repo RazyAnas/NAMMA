@@ -150,10 +150,10 @@ const sayUi = () => { rsay.classList.toggle('on', sayOn); rsay.setAttribute('ari
 rsay.onclick = (e) => { e.stopPropagation(); sayOn = !sayOn; store.set('nammaTurnVoice', sayOn ? '1' : '0'); sayUi(); sayT = 0; if (sayOn) speakTurn(rnext.textContent || 'Voice on'); else try { window.speechSynthesis.cancel(); } catch (x) {} };
 const ARRIVE = 1.0, BAND = 0.55;                                                           // metres: arrival distance, the band's width
 //                                                                         // metres from the end point
-function stopRoute(silent) { sayKey = null; if (rnext) rnext.textContent = ''; stopAuto(); if (!silent) stopGlide(); goal = null; R = null; bar.style.display = 'none'; [ribH, chH, ribV, chV].forEach((x) => x.setAttribute('d', '')); behind.style.display = 'none'; plans.forEach((pl) => pl.line.setAttribute('points', '')); drawDots(); if (!silent && fp.style.display === 'flex' && mode === '3d') draw3d(); }
+function stopRoute(silent) { sayKey = null; if (rnext) rnext.textContent = ''; document.body.classList.remove('nm-routing'); stopAuto(); if (!silent) stopGlide(); goal = null; R = null; bar.style.display = 'none'; [ribH, chH, ribV, chV].forEach((x) => x.setAttribute('d', '')); behind.style.display = 'none'; plans.forEach((pl) => pl.line.setAttribute('points', '')); drawDots(); if (!silent && fp.style.display === 'flex' && mode === '3d') draw3d(); }
 function startRoute(t) { arrived = null; goal = t; R = null; lastPlan = 0; lastAt = null; rname.textContent = t.name; rdist.textContent = ''; rview.style.display = t.view != null ? '' : 'none';
   hideAct(); if (rlink) { const lt = linkText(t); rlink.textContent = lt; rlink.style.display = lt ? '' : 'none'; }
-  bar.style.display = 'flex'; drawDots(); if (!tick(true)) return false;
+  bar.style.display = 'flex'; document.body.classList.add('nm-routing'); drawDots(); if (!tick(true)) return false;
   const v = window.viewer, st = v && v.state;
   if (st && st.cameraMode === 'anim' && !obstacles.length) { try { ownWalk = Date.now(); st.cameraMode = 'walk'; } catch (e) {} }
   if (R && R.pts && st && st.cameraMode !== 'walk') toast('Follow the line. Walk mode: the person button.', false, 3500);
@@ -181,7 +181,7 @@ function tick(force) { if (!goal) return false; const c = camState(); if (!c) re
   if (d <= ARRIVE && len <= ARRIVE + 1.5 && level) { const t = goal; stopRoute(true); arrived = t; if (linkText(t)) showAct(t); else toast(`You have reached your destination: ${t.name}`, true, 6000);   // a place with a link: its own bar says so, with the button setTimeout(() => { if (arrived === t) arrived = null; }, 6000);
     api.onArrive.forEach((fn) => { try { fn(t); } catch (er) {} }); return false; }
   return true; }
-setInterval(() => { try { if (goal) tick(false); } catch (e) { console.warn(e); } }, 200);
+setInterval(() => { try { if (goal) { tick(false); document.body.style.setProperty('--nm-rh', bar.offsetHeight + 'px'); } } catch (e) { console.warn(e); } }, 200);   // --nm-rh: the bar's height, for what sits under it on a phone
 // "Take me there": walks the route for the visitor through the viewer's own controls, the way holding the stick forward
 // would (viewer.setMoveInput, every frame) while turning to the next point of the route (the walk controller's target yaw).
 // The viewer's collision and floor stay in charge, so it cannot pass a wall; it stops on arrival, on any input of the

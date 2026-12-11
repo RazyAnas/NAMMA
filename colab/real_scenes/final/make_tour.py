@@ -171,6 +171,7 @@ OVERLAY = """<style>
   @media (max-width:640px),(pointer:coarse){
     #nm-find{left:16px;right:16px;width:auto;transform:none;top:max(12px,env(safe-area-inset-top))}   /* phone: the whole top row, 44 px high, nothing clipped */
     #nm-plan{top:calc(max(12px,env(safe-area-inset-top)) + 56px)} #nm-ar{top:calc(max(12px,env(safe-area-inset-top)) + 56px)}
+    body.nm-routing #nm-plan,body.nm-routing #nm-ar{top:calc(max(12px,env(safe-area-inset-top)) + 60px + var(--nm-rh,96px) + 8px)}   /* 12 Dec: the route bar covered the plan and the AR button */
     /* the assistant on a phone (10 Dec): its button sat on the AR button, its open panel left the plan peeking out above it and
        the loading pill lay across the answer. Button under the AR button; while the panel is open it has the space below the
        search box to itself and the pill waits at the bottom. (agent_overlay.js adds its styles later: `body` makes these win.) */

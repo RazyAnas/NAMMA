@@ -946,4 +946,6 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - Tests: 3 in `tests/v3/test_join_videos.py` (copy, re-encode with a rotated part, one video untouched); suite 173 passed.
 - **Not proven:** a real two-video venue through the camera solve. If the wings do not link, the largest piece is kept and
   the other wing is missing from the tour; the second solve does not merge separate pieces.
+- **Phone, route shown (12 Dec):** the route bar (top 76-158 px at 375 x 812) had covered the floor plan and the AR button
+  (both at 68 px). While a route is shown they now sit under the bar (162 px), and return when it ends; checked in the browser.
 
