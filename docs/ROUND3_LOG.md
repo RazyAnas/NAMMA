@@ -705,6 +705,12 @@ Owner: "we will do modal first ... pipeline will be ours ... i can spend atmost 
   tour build when the GitHub secret `GEMINI_API_KEY` exists. Tests: `tests/v3/test_gemini_places.py` (5, synthetic room,
   stand-in answers, a retired model name, sign text). **Not proven:** how good Gemini's names are on our frames.
   Privacy: frames go to Google; on the free tier Google may use them.
+- Modal's current docs checked (11 Dec): five fixes applied: v2 volume, `modal volume create` errors when the volume
+  exists (ignored), modal 1.7.0 needs the download folder to exist first, `modal run` reports failure only on an exception
+  (main now raises; the collector also reads run.py's own exit code from done.json), Kaggle image pinned to `v174`
+  (22 GB compressed, Python 3.13, CUDA 13.0). **Risk left:** Modal may pre-empt a GPU job and restart it from the start;
+  a restart costs the hours again. Cost of the planned card with 12 cores and 64 GB: about 3.8 dollars an hour, so 4 h is
+  about 15 dollars, half of the free 30 a month.
 - Research restarted on Opus after Fable's limit stopped it: dossiers of every finalist (three passes), proven gsplat
   settings and automatic stopping, Modal's current API.
 

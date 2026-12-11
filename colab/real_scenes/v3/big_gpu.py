@@ -50,7 +50,7 @@ def run(cfg, env, datasets, reuse, name, kg, say=print):
     if not (os.environ.get('MODAL_TOKEN_ID') and os.environ.get('MODAL_TOKEN_SECRET')):
         sys.exit('add the repository secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET (modal.com -> Settings -> API Tokens)')
     root = stage(datasets, reuse, kg, say); e = settings(cfg)
-    modal('volume', 'create', VOLUME, check=False)                       # exists already after the first run
+    modal('volume', 'create', '--version=2', VOLUME, check=False)        # v2 (Modal's advice); exists already after the first run: an error, ignored
     modal('volume', 'put', VOLUME, root, f'/in/{name}'); shutil.rmtree(root, ignore_errors=True)
     say(f"Modal job {name}: card {e['NAMMA_GPU']}, at most {e['NAMMA_HOURS']} h, settings {env}")
     rc = modal('run', '--detach', os.path.join(V, 'modal_app.py'), '--run', name, '--env-json', json.dumps(env),
@@ -60,10 +60,11 @@ def run(cfg, env, datasets, reuse, name, kg, say=print):
 
 def fetch(name, out, say=print, keep_inputs=False):
     """The job's outputs into `out`. The staged inputs (the venue's video) are removed from Modal afterwards."""
-    shutil.rmtree('modal_dl', ignore_errors=True); os.makedirs('modal_dl')
+    shutil.rmtree('modal_dl', ignore_errors=True); os.makedirs('modal_dl')   # must exist: modal 1.7.0 writes every file to one path otherwise
     modal('volume', 'get', VOLUME, f'/out/{name}', 'modal_dl', '--force', check=False)
     src = os.path.join('modal_dl', name) if os.path.isdir(os.path.join('modal_dl', name)) else 'modal_dl'
     os.makedirs(out, exist_ok=True); shutil.copytree(src, out, dirs_exist_ok=True); shutil.rmtree('modal_dl', ignore_errors=True)
     done = os.path.join(out, 'done.json'); say('Modal job:', json.load(open(done)) if os.path.exists(done) else 'no done.json (cut off before the end)')
     if not keep_inputs: modal('volume', 'rm', '-r', VOLUME, f'/in/{name}', check=False)
-    return os.path.exists(done)
+    if not os.path.exists(done): return False
+    return json.load(open(done)).get('rc') == 0                         # the job's own exit code, not only `modal run`'s

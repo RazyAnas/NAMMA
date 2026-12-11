@@ -65,7 +65,7 @@ except ImportError: modal = None                                       # the fun
 
 if modal is not None:
     GPU = os.environ.get('NAMMA_GPU', 'A100-80GB'); HOURS = float(os.environ.get('NAMMA_HOURS', 8))
-    IMAGE = os.environ.get('NAMMA_IMAGE', 'gcr.io/kaggle-gpu-images/python:latest')
+    IMAGE = os.environ.get('NAMMA_IMAGE', 'gcr.io/kaggle-gpu-images/python:v174')   # pinned: latest changes without notice (v174 = 17 Nov 2026, Python 3.13, CUDA 13.0)
     if IMAGE == 'cuda':                                                # fallback: CUDA toolkit + the packages run.py expects to find
         image = (modal.Image.from_registry('nvidia/cuda:12.4.1-devel-ubuntu22.04', add_python='3.11')
                  .apt_install('git', 'ffmpeg', 'build-essential', 'libgl1', 'libglib2.0-0', 'curl')
@@ -87,4 +87,4 @@ if modal is not None:
         code = open(run_py or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'run.py')).read()
         rc = train.remote(run, json.loads(env_json), code, GPU)
         print(f'[modal] run {run} ended with code {rc}', flush=True)
-        if rc: raise SystemExit(rc)
+        if rc: raise RuntimeError(f'run.py ended with exit code {rc}')   # modal run turns only an exception into a failed exit
