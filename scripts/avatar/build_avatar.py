@@ -30,27 +30,55 @@ meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 print('meshes kept:', [(o.name, len(o.data.polygons)) for o in meshes])
 if arm.animation_data and arm.animation_data.action: arm.animation_data.action = None    # the character file's own pose take
 
+def detravel(act):
+    """In place: the walk clip travels (the '_xy' export); the steady drift is taken out of the object's location channels
+    (value minus the straight line from its first to its last key), so the bob and sway stay and the travel goes."""
+    for fc in act.fcurves:
+        if fc.data_path == 'location' and len(fc.keyframe_points) > 1:
+            k0, k1 = fc.keyframe_points[0].co, fc.keyframe_points[-1].co
+            span = (k1[0] - k0[0]) or 1.0; d = k1[1] - k0[1]
+            if abs(d) < 1e-4: continue
+            for k in fc.keyframe_points:
+                off = d * (k.co[0] - k0[0]) / span
+                k.co[1] -= off; k.handle_left[1] -= off; k.handle_right[1] -= off
+            print(act.name, 'location', fc.array_index, 'travel removed:', round(d, 3))
+
+
+def bake(src, name):
+    """The clip on src (another Rocketbox skeleton, same bone names) re-made on the character's armature, frame by frame. The two
+    files have different rest poses (the character stands in a T-pose, the clip's skeleton does not), so copying the curves
+    left the arms out sideways (first build, 12 Dec). Here each character bone takes the clip bone's armature-space matrix times
+    the rest-pose difference: M_char = M_clip @ (R_clip^-1 @ R_char)."""
+    sc = bpy.context.scene; act0 = src.animation_data.action; f0, f1 = int(act0.frame_range[0]), int(act0.frame_range[1])
+    delta = {b.name: src.data.bones[b.name].matrix_local.inverted() @ b.matrix_local for b in arm.data.bones if b.name in src.data.bones}
+    order = [b.name for b in arm.data.bones if b.name in delta]                        # bones are listed parents first
+    act = bpy.data.actions.new(name); act.use_fake_user = True
+    arm.animation_data_create(); arm.animation_data.action = act
+    for f in range(f0, f1 + 1):
+        sc.frame_set(f)
+        arm.location = src.location.copy(); arm.keyframe_insert('location', frame=f)
+        for n in order:
+            pb = arm.pose.bones[n]; pb.matrix = src.pose.bones[n].matrix @ delta[n]
+            bpy.context.view_layer.update()
+            pb.keyframe_insert('location', frame=f); pb.keyframe_insert('rotation_quaternion', frame=f)
+    print(name, 'baked frames', f0, f1, 'bones', len(order), 'of', len(arm.data.bones))
+    arm.animation_data.action = None
+    return act
+
+
+for b in arm.pose.bones: b.rotation_mode = 'QUATERNION'
 acts = {}
 for name, path in (('idle', IDLE), ('walk', WALK)):
     objs = imp(path)
     src = next((o for o in objs if o.type == 'ARMATURE' and o.animation_data and o.animation_data.action), None)
     assert src, f'no animated armature in {path}'
-    act = src.animation_data.action; act.name = name; act.use_fake_user = True; acts[name] = act
-    print(name, 'frames', tuple(act.frame_range), 'curves', len(act.fcurves))
+    print(name, 'clip frames', tuple(src.animation_data.action.frame_range), 'curves', len(src.animation_data.action.fcurves),
+          'clip object rot/scale', tuple(round(x, 3) for x in src.rotation_euler), tuple(round(x, 3) for x in src.scale),
+          'char', tuple(round(x, 3) for x in arm.rotation_euler), tuple(round(x, 3) for x in arm.scale))
+    acts[name] = bake(src, name)
     for o in objs: bpy.data.objects.remove(o, do_unlink=True)
-
-# in place: the walk clip travels (the '_xy' export); the root's steady drift is taken out of every location channel of Bip01
-# (value minus the straight line from its first to its last key), so its bob and sway stay and the travel goes
-for act in acts.values():
-    for fc in act.fcurves:
-        if (fc.data_path == 'location' or (fc.data_path.endswith('location') and '"Bip01"' in fc.data_path)) and len(fc.keyframe_points) > 1:   # the armature object (glTF node Bip01) or its root bone
-            k0, k1 = fc.keyframe_points[0].co, fc.keyframe_points[-1].co
-            span = (k1[0] - k0[0]) or 1.0; d = k1[1] - k0[1]
-            if abs(d) < 1e-4: continue
-            for k in fc.keyframe_points:
-                off = k0[1] + d * (k.co[0] - k0[0]) / span
-                k.co[1] -= off - k0[1]; k.handle_left[1] -= off - k0[1]; k.handle_right[1] -= off - k0[1]
-            print(act.name, fc.data_path, fc.array_index, 'travel removed:', round(d, 3))
+for act in acts.values(): detravel(act)
+arm.location = (0, 0, 0)
 
 arm.animation_data_create()
 for name, act in acts.items():
