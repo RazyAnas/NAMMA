@@ -22,7 +22,7 @@ jobs:
       - name: Blender 4.2 LTS
         run: |
           curl -sSfL https://download.blender.org/release/Blender4.2/blender-4.2.5-linux-x64.tar.xz | tar -xJ -C $HOME
-          sudo apt-get install -y -q libxi6 libxkbcommon0 libsm6 libgl1 libegl1 >/dev/null 2>&1 || true
+          sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -q libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libegl-mesa0 >/dev/null 2>&1 || true
           $HOME/blender-4.2.5-linux-x64/blender --version | head -1
       - name: Rocketbox files (character, textures, two clips)
         run: |
@@ -38,6 +38,11 @@ jobs:
           mkdir -p out
           $HOME/blender-4.2.5-linux-x64/blender -b -P scripts/avatar/build_avatar.py -- work/$CHAR/Export/$CHAR.fbx work/anim/idle.fbx work/anim/walk.fbx out/avatar.glb out/preview.png 2>&1 | grep -v "^Fra:" | tee out/build.log | tail -60
           ls -la out; test -s out/avatar.glb
+      - name: Textures to WebP, unused ones dropped (gltf-transform, MIT)
+        run: |
+          npx --yes @gltf-transform/cli@4 optimize out/avatar.glb out/avatar_web.glb --compress false --texture-compress webp --texture-size 1024 --simplify false 2>&1 | tail -8
+          npx --yes @gltf-transform/cli@4 inspect out/avatar_web.glb 2>&1 | head -60
+          mv out/avatar_web.glb out/avatar.glb; ls -la out
       - uses: actions/upload-artifact@v4
         with:
           name: avatar

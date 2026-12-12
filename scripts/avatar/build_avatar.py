@@ -5,6 +5,7 @@ settings"). Run by .github/workflows/avatar.yml:
 The character FBX keeps its textures beside it (the workflow puts the TGAs there). Only the most detailed mesh is kept,
 textures go to 1024 px, the clips are 'idle' and 'walk' (idle from the '_static' exports; the walk from '_xy' with its travel removed), and a preview is rendered."""
 import bpy, sys, os, math
+sys.stdout.reconfigure(line_buffering=True)                          # prints survive a crash later (the preview)
 
 a = sys.argv[sys.argv.index('--') + 1:]
 CHAR, IDLE, WALK, OUT, PREV = a[:5]
@@ -42,7 +43,7 @@ for name, path in (('idle', IDLE), ('walk', WALK)):
 # (value minus the straight line from its first to its last key), so its bob and sway stay and the travel goes
 for act in acts.values():
     for fc in act.fcurves:
-        if fc.data_path.endswith('location') and '"Bip01"' in fc.data_path and len(fc.keyframe_points) > 1:
+        if (fc.data_path == 'location' or (fc.data_path.endswith('location') and '"Bip01"' in fc.data_path)) and len(fc.keyframe_points) > 1:   # the armature object (glTF node Bip01) or its root bone
             k0, k1 = fc.keyframe_points[0].co, fc.keyframe_points[-1].co
             span = (k1[0] - k0[0]) or 1.0; d = k1[1] - k0[1]
             if abs(d) < 1e-4: continue
