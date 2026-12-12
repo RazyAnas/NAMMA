@@ -1127,3 +1127,17 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - Result: no Vulkan driver in Kaggle's container. The GPU is exposed with driver capabilities "compute,utility" only (no graphics), so `vkCreateInstance` finds no drivers (ERROR_INCOMPATIBLE_DRIVER). PERF-GS is Vulkan-only, so it cannot run on Kaggle at all. Dropped; gsplat stays the trainer.
 - Risk noted for Day 1: a 4.6-hour Kaggle queue on the first account. Keep both accounts free on 15 Dec and push the venue run to whichever starts first.
 - Run 10 (spot fix) is now running on the first account; the 4K test runs on the second.
+
+### 12 Dec: Part 7 of the study guide, "The demo round" (owner: full demo guide, honest USP, Q&A from what we say)
+- Added at the end of `docs/pitch/NAMMA_Final_Study_Guide.pdf` (pages 81-96, 96 in all; source `docs/pitch/_src/70_part7.html`,
+  kept out of git). Contents: scoring lines and what a judge must see; USP stated honestly; how we differ stage by stage; a
+  demo-first run of show (20/30/50 why/how/what, product on screen from 0:30); each jury topic shown live; Anas's path
+  updated; lessons from the four videos the owner sent; ~30 questions that follow from what we say; rivals table and the
+  questions they invite; rehearsal days 13-17 Dec. Every new page looked at as rendered.
+- Rival recheck (all branches, commits since 11 Dec): only StarDust, rpk, Ply and grenzz changed anything. New elsewhere:
+  StarDust landmark turn steps, Hinglish search, WebXR AR, OWLv2 suggestions; rpk OWLv2 places, depth priors, an Android
+  filming app with a "re-film needed" verdict. None has one-spot repair or an AI that acts in the scene; landmark turns are
+  now shared (StarDust, atharv-namdeo), spoken turns exist at NoGrass. `Dash10107/namma-iit` returns 404.
+- Honest USP verdict for the owner: the basics are shared; ours are one-spot repair (unproven until run 10), the acting
+  assistant (not tried on a real phone), Rs 0 per build, and the 30.09 dB room score. Behind on size, measured accuracy and
+  automatic place count. 67 yellow marks wait for Tuesday's numbers and run 10.
