@@ -5,6 +5,7 @@ settings"). Run by .github/workflows/avatar.yml:
 The character FBX keeps its textures beside it (the workflow puts the TGAs there). Only the most detailed mesh is kept,
 textures go to 1024 px, the clips are 'idle' and 'walk' (idle from the '_static' exports; the walk from '_xy' with its travel removed), and a preview is rendered."""
 import bpy, sys, os, math
+from mathutils import Matrix
 sys.stdout.reconfigure(line_buffering=True)                          # prints survive a crash later (the preview)
 
 a = sys.argv[sys.argv.index('--') + 1:]
@@ -47,8 +48,9 @@ def detravel(act):
 def bake(src, name):
     """The clip on src (another Rocketbox skeleton, same bone names) re-made on the character's armature, frame by frame. The two
     files have different rest poses (the character stands in a T-pose, the clip's skeleton does not), so copying the curves
-    left the arms out sideways (first build, 12 Dec). Here each character bone takes the clip bone's armature-space matrix times
-    the rest-pose difference: M_char = M_clip @ (R_clip^-1 @ R_char)."""
+    left the arms out sideways (12 Dec). Each character bone now takes the clip bone's orientation in armature space (the clip
+    rests arms-down and its walk swings them from there), at the head position its own parents give; root and pelvis copy the
+    clip's whole matrix (hip height, sway). Both skeletons are Rocketbox's Bip01 rig, so the bone axes agree."""
     sc = bpy.context.scene; act0 = src.animation_data.action; f0, f1 = int(act0.frame_range[0]), int(act0.frame_range[1])
     delta = {b.name: src.data.bones[b.name].matrix_local.inverted() @ b.matrix_local for b in arm.data.bones if b.name in src.data.bones}
     order = [b.name for b in arm.data.bones if b.name in delta]                        # bones are listed parents first
@@ -57,8 +59,12 @@ def bake(src, name):
     for f in range(f0, f1 + 1):
         sc.frame_set(f)
         arm.location = src.location.copy(); arm.keyframe_insert('location', frame=f)
-        for n in order:
-            pb = arm.pose.bones[n]; pb.matrix = src.pose.bones[n].matrix @ delta[n]
+        for k, n in enumerate(order):
+            pb, sm = arm.pose.bones[n], src.pose.bones[n].matrix
+            if k < 2: pb.matrix = sm.copy()                                          # root and pelvis: where the clip has them
+            else:                                                                     # the rest: the clip's orientation, at the head
+                t = pb.matrix.translation.copy()                                      # position the character's own parents give
+                pb.matrix = Matrix.Translation(t) @ sm.to_quaternion().to_matrix().to_4x4()
             bpy.context.view_layer.update()
             pb.keyframe_insert('location', frame=f); pb.keyframe_insert('rotation_quaternion', frame=f)
     print(name, 'baked frames', f0, f1, 'bones', len(order), 'of', len(arm.data.bones))
