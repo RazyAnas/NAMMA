@@ -1017,3 +1017,7 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - GeoFix v2 (arxiv 2612.08438v2): no code ("coming soon"), sparse views only (6-12), 2.3-5.7 s per view at viewing time. Not usable.
 - Run 9 on the first account: EA SEED PERF-GS (BSD-3, Vulkan) on run 7's switch-room frames, Quality and Quality+.
   First question is whether Kaggle exposes NVIDIA Vulkan. Baseline: 26.95 plain / 30.09 fair.
+- Published as a new copy of run 7's switch room (PUBLISH.json n 61, `tour_guide`): live check passed (6 spots match
+  0.93-0.97, no failures or warnings); the guide checked on the live link at phone size: loads, 1.73 m, stands 1.9 m ahead
+  in walk mode. Seen: its lower legs fade a little into the floor splats. tour-publish.yml's package install now refreshes
+  the package lists first (the first try failed at apt).
