@@ -9,7 +9,8 @@ from mathutils import Matrix
 sys.stdout.reconfigure(line_buffering=True)                          # prints survive a crash later (the preview)
 
 a = sys.argv[sys.argv.index('--') + 1:]
-CHAR, IDLE, WALK, OUT, PREV = a[:5]
+CHAR, OUT, PREV = a[:3]
+CLIPS = [x.split('=', 1) for x in a[3:]]                             # name=path, e.g. idle=work/anim/idle.fbx (12 Dec: + run, crouch)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
@@ -86,7 +87,7 @@ for mo in meshes:
         if x > 0.8 * xm and v.groups: cnt[vg.get(max(v.groups, key=lambda g: g.weight).group)] += 1
     print('outermost vertices weighted to:', cnt.most_common(8))
 acts = {}
-for name, path in (('idle', IDLE), ('walk', WALK)):
+for name, path in CLIPS:
     objs = imp(path)
     src = next((o for o in objs if o.type == 'ARMATURE' and o.animation_data and o.animation_data.action), None)
     assert src, f'no animated armature in {path}'

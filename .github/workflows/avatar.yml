@@ -14,6 +14,8 @@ jobs:
       CHAR: Male_Adult_01
       IDLE: m_idle_breathe_01
       WALK: m_walk_neutral_01
+      RUN: m_run_neutral_01
+      CROUCH: m_crouch_idle
       RB: https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/Assets
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +26,7 @@ jobs:
           curl -sSfL https://download.blender.org/release/Blender4.2/blender-4.2.5-linux-x64.tar.xz | tar -xJ -C $HOME
           sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -q libxi6 libxkbcommon0 libsm6 libgl1 libegl1 libegl-mesa0 >/dev/null 2>&1 || true
           $HOME/blender-4.2.5-linux-x64/blender --version | head -1
-      - name: Rocketbox files (character, textures, two clips)
+      - name: Rocketbox files (character, textures, four clips)
         run: |
           set -e; d=work/$CHAR; mkdir -p $d/Export $d/Textures work/anim
           curl -sSfL "$RB/Avatars/Adults/$CHAR/Export/$CHAR.fbx" -o $d/Export/$CHAR.fbx
@@ -32,11 +34,13 @@ jobs:
             curl -sSfL "$RB/Avatars/Adults/$CHAR/Textures/$t" -o $d/Textures/$t; cp $d/Textures/$t $d/Export/$t; done
           curl -sSfL "$RB/Animations/all_animations_max_motextr_static/$IDLE.max.fbx" -o work/anim/idle.fbx
           curl -sSfL "$RB/Animations/all_animations_max_motextr_xy/$WALK.max.fbx" -o work/anim/walk.fbx
+          curl -sSfL "$RB/Animations/all_animations_max_motextr_xy/$RUN.max.fbx" -o work/anim/run.fbx
+          curl -sSfL "$RB/Animations/all_animations_max_motextr_static/$CROUCH.max.fbx" -o work/anim/crouch.fbx
           ls -la $d/Export $d/Textures work/anim
       - name: Convert
         run: |
           mkdir -p out
-          $HOME/blender-4.2.5-linux-x64/blender -b -P scripts/avatar/build_avatar.py -- work/$CHAR/Export/$CHAR.fbx work/anim/idle.fbx work/anim/walk.fbx out/avatar.glb out/preview.png 2>&1 | grep -v "^Fra:" | tee out/build.log | tail -60
+          $HOME/blender-4.2.5-linux-x64/blender -b -P scripts/avatar/build_avatar.py -- work/$CHAR/Export/$CHAR.fbx out/avatar.glb out/preview.png idle=work/anim/idle.fbx walk=work/anim/walk.fbx run=work/anim/run.fbx crouch=work/anim/crouch.fbx 2>&1 | grep -v "^Fra:" | tee out/build.log | tail -60
           ls -la out; test -s out/avatar.glb; test $(stat -c %s out/avatar.glb) -gt 2000000   # textures in
       - name: Textures to WebP, unused ones dropped (gltf-transform, MIT)
         run: |
