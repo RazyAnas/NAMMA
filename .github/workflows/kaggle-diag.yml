@@ -54,10 +54,12 @@ jobs:
                   if s != st: print(f'  [{(time.time() - t0) / 60:4.1f} min]', s[-70:]); st = s
                   if any(w in s for w in ('complete', 'error', 'cancel', 'running')): break
               return 'started' if any(w in st for w in ('complete', 'running')) else st[-60:]
-          a = trial('namma-diag-same', m.get('enable_internet', True), True)
-          print('RESULT same settings:', a)
-          if a != 'started':
-              b = trial('namma-diag-bare', False, False)
-              print('RESULT no internet, no data:', b)
+          # step 2 (12 Dec): free the slot taken by the first test, then the bare test
+          print('delete namma-diag-same:', kg('kernels', 'delete', f'{u}/namma-diag-same', '-y')[-200:])
+          time.sleep(20)
+          b = trial('namma-diag-bare', False, False)
+          print('RESULT no internet, no data:', b)
+          if b != 'started':
+              print('delete namma-diag-bare:', kg('kernels', 'delete', f'{u}/namma-diag-bare', '-y')[-120:])
           print('stuck job now:', kg('kernels', 'status', f'{u}/{stuck}')[-90:])
           PY
