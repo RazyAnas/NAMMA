@@ -161,6 +161,14 @@ else:
         rc, st = kg('datasets', 'status', ds_, check=False)
         if rc or 'ready' not in st.lower(): sys.exit(f'clip dataset {ds_} is not ready on this Kaggle account: nothing started')
         datasets = [ds_]; env.update(PATCH='1', SOURCE=f'kaggle:{ds_.split("/")[-1]}'); env.setdefault('FAST', '1'); info['patch_base'] = src[6:]
+        sp_ = cfg.get('spot')                                                                 # the spot marked in the tour: [x, y, z, r] (room
+        if isinstance(sp_, dict):                                                             # metres), or {space, folder, n}: fix n of that
+            from huggingface_hub import hf_hub_download                                       # tour's pois.json (never printed: public log)
+            fx = json.load(open(hf_hub_download(sp_['space'], f"{sp_['folder']}/pois.json", repo_type='space', local_dir='spot_dl',
+                                                token=os.environ.get('HF_SPACE_TOKEN') or os.environ.get('HF_TOKEN')))).get('fixes') or []
+            assert len(fx) >= int(sp_.get('n', 1)) >= 1, f"the tour has {len(fx)} marked spots, not spot {sp_.get('n', 1)}"
+            f_ = fx[int(sp_.get('n', 1)) - 1]; sp_ = list(f_['pos']) + [f_.get('r', 1.2)]
+        if sp_: assert len(sp_) == 4 and all(isinstance(v, (int, float)) for v in sp_), 'spot: [x, y, z, r] in metres'; env['PATCH_SPOT'] = ','.join(f'{float(v):.4f}' for v in sp_); info['spot'] = True
     elif src.startswith('kaggle:'):
         ds_ = src[7:] if '/' in src[7:] else f'{KU}/{src[7:]}'                                  # no owner named: the token's own account
         rc, st = kg('datasets', 'status', ds_, check=False)                                     # (e.g. an inbox job's video, namma-in-<job>)

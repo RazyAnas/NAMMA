@@ -16,13 +16,13 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 // nav0 = the grid as published; nav = the one routes use (nav0 with any test obstacles blocked out, see 'test obstacles')
 let nav = null, nav0 = null, navJ = null; { const j = await getJson('./nav.json'); if (j && j.grid && typeof DecompressionStream !== 'undefined') { try { nav = nav0 = await decodeNav(j); navJ = j; } catch (e) { console.warn('nav.json unreadable: no routes', e); } } }
 const live = await getJson('./pois.json'), DRAFT = 'nammaPois:' + location.pathname;
-let scale = scaleOf(live), checks = readChecks(live); const M = (x) => x * scale.k;                 // metres shown = the model's x the taped scale (poi_core: accuracy)
+let scale = scaleOf(live), checks = readChecks(live), fixes = readFixes(live); const M = (x) => x * scale.k;                 // metres shown = the model's x the taped scale (poi_core: accuracy)
 const index = new SpatialIndex(); let pois = [], dirty = false, base = (live && live.updated) || null, removed = (live && Array.isArray(live.removed) ? live.removed.filter((x) => typeof x === 'string') : []);
 obs.forEach((x) => { if (x.lo && x.hi) index.insert({ id: 'o:' + x.id, lo: x.lo, hi: x.hi, obj: x }); });
 { let list = readPois(live);
-  if (admin) { try { const d = JSON.parse(store.get(DRAFT) || 'null'); if (d && d.dirty && Array.isArray(d.pois)) { list = readPois(d); dirty = true; base = d.base || base; if (Array.isArray(d.removed)) removed = d.removed; scale = scaleOf(d); checks = readChecks(d); } } catch (e) {} }   // unsaved edits survive a reload
+  if (admin) { try { const d = JSON.parse(store.get(DRAFT) || 'null'); if (d && d.dirty && Array.isArray(d.pois)) { list = readPois(d); dirty = true; base = d.base || base; if (Array.isArray(d.removed)) removed = d.removed; scale = scaleOf(d); checks = readChecks(d); fixes = readFixes(d); } } catch (e) {} }   // unsaved edits survive a reload
   pois = list; pois.forEach((p) => index.insert({ id: p.id, pos: p.pos, poi: p })); }
-const keep = () => { if (admin) store.set(DRAFT, dirty ? JSON.stringify({ dirty: true, base, pois, removed, scale: scale.taped ? scale : undefined, checks }) : null); };
+const keep = () => { if (admin) store.set(DRAFT, dirty ? JSON.stringify({ dirty: true, base, pois, removed, scale: scale.taped ? scale : undefined, checks, fixes }) : null); };
 const byId = (id) => pois.find((p) => p.id === id);
 let ring = null, qhits = new Set(), obstacles = [], gl = null;
 let ownWalk = 0;                                                                              // when the page itself last switched to walk mode                              // spatial search circle, its hits; test obstacles; the glide
@@ -108,9 +108,10 @@ if (msBtn) { msBtn.onclick = (e) => { e.stopPropagation(); setMeasure(!msOn); };
 
 // ---- help annotation cards: a menu card anchored over its help pin (category 'help'), opened by tapping the pin ----
 const hcard = $('nm-hcard'), hcTitle = hcard && hcard.querySelector('h2'), hcBody = hcard && hcard.querySelector('.bd'); let cardId = null;
-function openCard(p) { if (!p || !hcard) return; cardId = p.id; hcTitle.textContent = p.name; hcBody.textContent = (p.card || p.note || '').trim() || 'No help text yet.'; hcard.style.display = 'flex'; positionCard(); }
+let cardP = null;
+function openCard(p) { if (!p || !hcard) return; cardId = p.id; cardP = p; hcBody.style.whiteSpace = p.fix ? 'pre-line' : ''; hcTitle.textContent = p.name; hcBody.textContent = (p.card || p.note || '').trim() || 'No help text yet.'; hcard.style.display = 'flex'; positionCard(); }
 function closeCard() { cardId = null; if (hcard) { hcard.style.display = 'none'; hcard.style.transform = 'translate(-9999px,0)'; } }
-function positionCard() { if (cardId == null || !hcard) return; const p = byId(cardId); if (!p) return closeCard();
+function positionCard() { if (cardId == null || !hcard) return; const p = byId(cardId) || (cardP && cardP.id === cardId ? cardP : null); if (!p) return closeCard();
   const s = project(p.pos[0], p.pos[1], p.pos[2]); if (!s || s[2] > 40) { hcard.style.transform = 'translate(-9999px,0)'; return; }
   const w = hcard.offsetWidth, h = hcard.offsetHeight, m = 8;
   let x = Math.max(m, Math.min(innerWidth - w - m, s[0] - 24)), y = Math.max(m, Math.min(innerHeight - h - m, s[1] - h - 22));   // sits above the pin, tail over it
@@ -228,7 +229,8 @@ function drawBand() { const { L, R: Rr, s: dist } = R.rb, n = R.fine.length, hid
     const d = 'M' + q.map(xy).join('L') + 'Z'; if (hid[c.i]) ch += d; else cv += d; }
   chV.setAttribute('d', cv); chH.setAttribute('d', ch);
   if (tag) { behind.style.display = 'block'; behind.style.transform = `translate(${tag[0].toFixed(0)}px,${tag[1].toFixed(0)}px) translate(-50%,-160%)`; } else behind.style.display = 'none'; }
-function frame() { try { placePins(); if (msA) drawMeasure(); if (cardId != null) positionCard(); if (auto) autoStep(); if (gl) glideStep(); if (R && R.fine && R.rb) drawBand(); drawFloorMarks(); } catch (e) {} requestAnimationFrame(frame); }
+let drawFixes = null;
+function frame() { try { placePins(); if (drawFixes) drawFixes(); if (msA) drawMeasure(); if (cardId != null) positionCard(); if (auto) autoStep(); if (gl) glideStep(); if (R && R.fine && R.rb) drawBand(); drawFloorMarks(); } catch (e) {} requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 function routeTo(id) { const p = byId(id); if (!p) return false; return startRoute(p); }
@@ -435,7 +437,7 @@ const api = window.nammaPoi = { version: 1, admin, onArrive: [],
   nearest: (pos, max) => index.nearest(pos, max == null ? Infinity : max), within: (pos, r) => index.within(pos, r),
   pick: (sx, sy) => { const r = rayAt(sx, sy); return r ? index.rayPick(r.o, r.d, 30) : null; },
   measure: { on: setMeasure, tap: measureTap, state: () => ({ on: msOn, a: msA, b: msB, raw: msRaw(), shown: msRaw() == null ? null : M(msRaw()) }) }, accuracy: () => accuracy(scale, checks),
-  onChange: (fn) => { listeners.push(fn); }, route: () => (goal ? { goal, length: R ? R.len : null, points: R ? R.pts : null } : null), file: () => poisFile(pois, Date.now(), removed, { scale, checks }) };
+  onChange: (fn) => { listeners.push(fn); }, route: () => (goal ? { goal, length: R ? R.len : null, points: R ? R.pts : null } : null), file: () => poisFile(pois, Date.now(), removed, { scale, checks, fixes }) };
 
 // ---- admin (?admin=1): drop / edit / move / delete, save to the live tour ----
 let panel = null;
@@ -456,6 +458,10 @@ if (admin) {
       <label id="nm-alinkll" style="display:none">Words on its button<input id="nm-alinkl" maxlength="24" placeholder="Go to Floor 2"></label>
       <label id="nm-acardl" style="display:none">Help card text (shown when a visitor taps this help point)<textarea id="nm-acard" maxlength="1500" placeholder="What this point explains ..."></textarea></label>
       <div class="r"><button class="nm-pill" id="nm-amove">Move</button><button class="nm-pill" id="nm-atest">Route</button><button class="nm-pill" id="nm-adel">Delete</button></div></div>
+    <div class="sec"><b style="color:var(--nm-light)">Spots to re-film</b>
+      <div class="st">Smudged, blurred or changed since filming? Mark it, film a short clip there, send it: only that area is rebuilt.</div>
+      <div class="r"><button class="nm-pill" id="nm-afix">Mark a bad spot</button></div>
+      <div class="list" id="nm-afixl"></div></div>
     <div class="sec"><b style="color:var(--nm-light)">Collision</b>
       <label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="nm-acol" style="width:auto;flex:none">Show what walk mode bumps into (objects and walls)</label>
       <div class="r"><button class="nm-pill" id="nm-aedit">Collision editor ↗</button></div>
@@ -493,10 +499,38 @@ if (admin) {
     if (r.d[1] < -0.05) { let fy = 0; for (let n = 0; n < 3; n++) { const k = (fy - r.o[1]) / r.d[1], c = nav ? cellOf(nav, r.o[0] + r.d[0] * k, r.o[2] + r.d[2] * k) : null; fy = c ? feet(c[0], c[1]) : 0; }
       const k = (fy - r.o[1]) / r.d[1]; if (k > 0.2 && k < 15) return { pos: [r.o[0] + r.d[0] * k, fy, r.o[2] + r.d[2] * k], how: 'floor' }; }
     return { pos: [r.o[0] + r.d[0] * 2, r.o[1] + r.d[1] * 2, r.o[2] + r.d[2] * 2], how: 'ahead' }; };
-  let placing = false, moving = null;
+  let placing = false, moving = null, fixing = false;
+  // spots to re-film (poi_core: makeFix, fixGuide): tap the bad area; it gets a ring and its filming card
+  const fixBtn = $('nm-afix'), setFixing = (on) => { fixing = on; placing = on; moving = null; document.body.classList.toggle('nm-place', on); fixBtn.classList.toggle('on', on);
+    $('nm-atap').classList.remove('on'); $('nm-amove').classList.remove('on'); if (on) say('Tap the middle of the bad area in the 3D view.'); };
+  const fixCard = (f) => openCard({ id: f.id, fix: true, pos: f.pos, name: 'Re-film this spot', card: fixGuide(f, scale.k) });
+  const fixAt = (sx, sy, r) => { const at = surfaceAt(sx, sy) || hitOfRay(r).pos, c = camC(), e = c && c.entity.getPosition();
+    const f = makeFix(at, e ? [e.x, e.y, e.z] : null); setFixing(false); if (!f) { say('Nothing there to mark. Tap a wall, the floor or an object.'); return; }
+    fixes.push(f); dirty = true; keep(); mark(); fixList(); fixCard(f); say(`Spot ${fixes.length} marked. Tap its row to make the area bigger or smaller.`);
+    const ev = window.viewer && window.viewer.events; if (ev) [0, 60, 400].forEach((ms) => setTimeout(() => { try { ev.fire('navigateCancel'); } catch (x) {} }, ms)); };
+  const fixList = () => { const L = $('nm-afixl'); L.textContent = '';
+    fixes.forEach((f, i) => { const row = document.createElement('div'); row.className = 'r';
+      const b = document.createElement('button'); b.className = 'nm-pill'; b.title = 'Tap to change the size';
+      b.textContent = `Spot ${i + 1} · ${fixSizeName(f.r)}`; b.onclick = () => { f.r = nextFixSize(f.r); dirty = true; keep(); mark(); fixList(); };
+      const g = document.createElement('button'); g.className = 'nm-pill'; g.textContent = 'How to film'; g.onclick = () => fixCard(f);
+      const x = document.createElement('button'); x.className = 'nm-pill'; x.textContent = 'Done'; x.title = 'Remove this spot (fixed, or not needed)';
+      x.onclick = () => { fixes = fixes.filter((y) => y !== f); if (cardId === f.id) closeCard(); dirty = true; keep(); mark(); fixList(); };
+      row.append(b, g, x); L.appendChild(row); });
+    if (!fixes.length) L.innerHTML = '<div class="st">No spots marked.</div>'; };
+  fixBtn.onclick = () => setFixing(!fixing); setTimeout(fixList, 0);
+  { const layer = document.createElement('div'); layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4'; document.querySelector('.nm-ui').appendChild(layer); const rings = new Map();
+    drawFixes = () => { const ids = new Set(fixes.map((f) => f.id));
+      for (const [id, el] of rings) if (!ids.has(id)) { el.remove(); rings.delete(id); }
+      fixes.forEach((f, i) => { let el = rings.get(f.id); if (!el) { el = document.createElement('div'); el.className = 'nm-fixring'; el.style.cssText = 'position:absolute;left:0;top:0;border:2px dashed #ff8a3d;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.35);color:#fff;font:600 12px/1 system-ui;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 2px #000'; layer.appendChild(el); rings.set(f.id, el); }
+        const a = project(f.pos[0], f.pos[1], f.pos[2]), b = a && project(f.pos[0], f.pos[1] + f.r, f.pos[2]);
+        if (!a || !b || a[2] > 40) { el.style.display = 'none'; return; }
+        const rad = Math.max(14, Math.min(innerWidth, Math.hypot(a[0] - b[0], a[1] - b[1]))); el.style.display = 'flex'; el.textContent = String(i + 1);
+        el.style.width = el.style.height = Math.round(2 * rad) + 'px'; el.style.transform = `translate(${Math.round(a[0] - rad)}px,${Math.round(a[1] - rad)}px)`; }); }; }
   const setPlacing = (on, mv) => { placing = on; moving = on ? mv || null : null; document.body.classList.toggle('nm-place', on); $('nm-atap').classList.toggle('on', on && !mv); $('nm-amove').classList.toggle('on', on && !!mv);
     if (on) say(mv ? 'Tap where it should be.' : 'Tap the spot in the 3D view.'); };
-  const dropAt = (sx, sy) => { const r = rayAt(sx, sy); if (!r) { say('The 3D view is not ready yet.'); return; } const h = hitOfRay(r);
+  const dropAt = (sx, sy) => { const r = rayAt(sx, sy); if (!r) { say('The 3D view is not ready yet.'); return; }
+    if (fixing) { fixAt(sx, sy, r); return; }
+    const h = hitOfRay(r);
     if (moving) { const p = byId(moving); if (p) { addPoi(Object.assign({}, p, { pos: h.pos }), true); changed(); say(`Moved (${h.how}).`); panel.edit(p.id); } }
     else { const p = addPoi({ name: h.name || 'New place', pos: h.pos, thumb: h.thumb }); say(`Placed on ${h.how === 'ahead' ? 'nothing (2 m ahead): move it if needed' : 'the ' + h.how}${p.approach ? '' : nav ? '. No walkable floor within 3 m: no route to it.' : ''}.`); panel.edit(p.id); nameI.focus(); nameI.select(); }
     setPlacing(false); mark();
@@ -508,8 +542,8 @@ if (admin) {
   window.addEventListener('pointerup', (e) => { if (!dn || !placing) return; const ok = Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) <= 8 && Date.now() - dn[2] < 600; dn = null; if (!ok) return;
     const r = e.target.getBoundingClientRect(); dropAt(e.clientX - r.left, e.clientY - r.top); }, true);
   const centre2 = () => { const c = view(); if (!c) return; const r = c.getBoundingClientRect(); dropAt(r.width / 2, r.height / 2); };
-  $('nm-atap').onclick = () => setPlacing(!(placing && !moving)); $('nm-actr').onclick = centre2;
-  addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return; if (e.code === 'KeyP') centre2(); else if (e.key === 'Escape' && placing) setPlacing(false); });
+  $('nm-atap').onclick = () => { if (fixing) setFixing(false); setPlacing(!(placing && !moving)); }; $('nm-actr').onclick = centre2;
+  addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return; if (e.code === 'KeyP') centre2(); else if (e.key === 'Escape' && placing) { if (fixing) setFixing(false); else setPlacing(false); } });
   const save = () => { const p = byId(sel); if (!p) return; const n = { ...p, name: nameI.value.trim() || 'Place', category: catI.value, note: noteI.value.trim(), card: cardI.value.trim(), link: linkI.value.trim(), linkLabel: linkLI.value.trim() }; showLink(); addPoi(n, true); changed(); mark(); };
   nameI.oninput = save; catI.onchange = () => { showCard(catI.value); save(); }; noteI.oninput = save; cardI.oninput = save; linkI.oninput = save; linkLI.oninput = save;
   $('nm-amove').onclick = () => { if (sel) setPlacing(!(placing && moving), sel); };
@@ -543,7 +577,7 @@ if (admin) {
   // save. 1) straight to the live tour: one commit of pois.json to the Space through the Hub API (@huggingface/hub in the page,
   //    the way v3/collision_editor.html applies collision edits), signed in with Hugging Face or with a pasted write token;
   // 2) always possible: download pois.json (see the note it shows).
-  const out = () => new Blob([JSON.stringify(poisFile(pois, Date.now(), removed, { scale, checks }), null, 1)], { type: 'application/json' });
+  const out = () => new Blob([JSON.stringify(poisFile(pois, Date.now(), removed, { scale, checks, fixes }), null, 1)], { type: 'application/json' });
   $('nm-adl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(out()); a.download = 'pois.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     say(`Downloaded. To put it live without signing in here: upload it as ${file} in the tour Space (Files tab), or commit it as colab/real_scenes/v3/pois/<run>.json and republish the tour.`); };
   const hub = () => import(HUB);
@@ -552,7 +586,7 @@ if (admin) {
       try { sessionStorage.setItem('nammaAdmin', '1'); } catch (e) {} location.href = url; }
     catch (e) { say('Sign-in is not available here (' + (e.message || e) + '). Paste a write token below, or download the file.'); } };
   $('nm-atok').onchange = (e) => { const v = e.target.value.trim(); e.target.value = ''; if (!v) return; token = v; store.set('nammaHf', JSON.stringify({ t: v })); mark(); say('Token kept in this browser only.'); };
-  $('nm-apub').onclick = async () => { if (!pois.length && !live) { say('Nothing to save yet.'); return; } if (!token) { say('Sign in first (or paste a write token), or use Download.'); return; }
+  $('nm-apub').onclick = async () => { if (!pois.length && !fixes.length && !live) { say('Nothing to save yet.'); return; } if (!token) { say('Sign in first (or paste a write token), or use Download.'); return; }
     const b = $('nm-apub'); b.disabled = true;
     try { const h = await hub(); let name = spaceI.value.trim();
       if (!name) { const me = await h.whoAmI({ accessToken: token }), sub = location.hostname.split('.')[0], u = (me.name || '').toLowerCase();    // owner-space.static.hf.space
@@ -560,7 +594,7 @@ if (admin) {
       if (!/^[\w.-]+\/[\w.-]+$/.test(name)) throw new Error('fill in the Space as owner/name');
       spaceI.value = name; store.set('nammaSpace', name);
       const now = await getJson('./pois.json'); if (now && now.updated && base && now.updated !== base && !confirm('The live places changed since you opened this page. Replace them with yours?')) { say('Not saved.'); return; }
-      say('Saving ...'); const body = poisFile(pois, Date.now(), removed, { scale, checks });
+      say('Saving ...'); const body = poisFile(pois, Date.now(), removed, { scale, checks, fixes });
       await h.uploadFiles({ repo: { type: 'space', name }, accessToken: token, files: [{ path: file, content: new Blob([JSON.stringify(body, null, 1)], { type: 'application/json' }) }],
         commitTitle: `Places: ${pois.length} in ${folder || 'tour'}` });
       dirty = false; base = body.updated; keep(); mark(); say(`Saved ${pois.length} places to ${name}/${file}. Visitors see them after the Space refreshes (about a minute).`); }

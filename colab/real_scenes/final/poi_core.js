@@ -236,7 +236,8 @@ export function readPois(j) { const l = j && Array.isArray(j.pois) ? j.pois : []
   return l.filter(p => p && typeof p.id === 'string' && Array.isArray(p.pos) && p.pos.length === 3 && p.pos.every(Number.isFinite) && typeof p.name === 'string'); }
 // `removed`: ids the admin deleted, so a later publish of the tour does not bring a place the AI find made back (tour_publish.merge_pois)
 export const poisFile = (pois, now = Date.now(), removed = [], extra = null) => Object.assign({ version: 1, frame: 'room-metres', updated: new Date(now).toISOString(), pois, removed },
-  extra && extra.scale && extra.scale.taped ? { scale: extra.scale } : null, extra && extra.checks && extra.checks.length ? { checks: extra.checks } : null);
+  extra && extra.scale && extra.scale.taped ? { scale: extra.scale } : null, extra && extra.checks && extra.checks.length ? { checks: extra.checks } : null,
+  extra && extra.fixes && extra.fixes.length ? { fixes: extra.fixes } : null);
 // ---- real-world accuracy (10 Dec) ----
 // A camera solve has no scale: a tour's metres come from an assumed filming height (1.35 m), which can be 10 % out. One taped
 // length fixes it: the operator tapes a door, clicks its two edges in the tour and types the number. k = taped / measured,
@@ -253,6 +254,30 @@ export function accuracy(scale, checks) { const k = (scale && scale.k) || 1, row
     return { name: x.name, taped: x.taped, twin: Math.round(twin * 1000) / 1000, err_cm: Math.round(err * 1000) / 10, err_pct: Math.round(err / x.taped * 1000) / 10 }; }), n = rows.length;
   return { k, scaled: !!(scale && scale.taped), from: scale && scale.taped ? { name: scale.name, taped: scale.taped } : null, n, rows,
     mean_abs_pct: n ? Math.round(rows.reduce((s, r) => s + Math.abs(r.err_pct), 0) / n * 10) / 10 : null, worst_cm: n ? Math.max(...rows.map((r) => Math.abs(r.err_cm))) : null }; }
+// ---- spots to re-film (12 Dec, owner: "fix a smudge or a bad model at a certain position, very user friendly") ----
+// The admin taps the bad spot; it is kept in pois.json (key `fixes`) as a ball: where (room metres, the surface tapped), how big
+// (r, the radius: 0.3 / 0.6 / 1 m) and where the admin stood looking at it (from). A short clip filmed there goes to the fix job
+// (final/patch_train.py, PATCH_SPOT): only that ball is retrained, the rest of the twin stays exactly as it is.
+export const FIX_SIZES = [0.3, 0.6, 1];
+const okV3 = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+export function makeFix(pos, from, r = 0.6, now = Date.now()) {
+  if (!okV3(pos)) return null;
+  return { id: 'f' + now.toString(36) + Math.random().toString(36).slice(2, 5), pos: pos.map(r3), r: FIX_SIZES.includes(+r) ? +r : 0.6,
+    from: okV3(from) ? from.map(r3) : null, note: '', created: new Date(now).toISOString() }; }
+export const readFixes = (j) => (j && Array.isArray(j.fixes) ? j.fixes : []).filter((f) => f && typeof f.id === 'string' && okV3(f.pos)).slice(0, 20)
+  .map((f) => ({ id: f.id.slice(0, 24), pos: f.pos.map(Number), r: FIX_SIZES.includes(+f.r) ? +f.r : 0.6, from: okV3(f.from) ? f.from.map(Number) : null,
+    note: String(f.note || '').slice(0, 200), created: typeof f.created === 'string' ? f.created.slice(0, 30) : null }));
+export const nextFixSize = (r) => FIX_SIZES[(FIX_SIZES.indexOf(+r) + 1) % FIX_SIZES.length];
+// the filming card for one spot, in steps (the same rules as docs/CAPTURE_GUIDE.md, "re-film only that spot")
+export const fixSizeName = (r) => (r <= 0.3 ? 'small' : r <= 0.6 ? 'medium' : 'large');
+export function fixGuide(f, k = 1) {
+  const back = f.from ? Math.max(1.5, Math.min(4, Math.hypot(f.pos[0] - f.from[0], f.pos[2] - f.from[2]) * k + 1)) : 2.5;
+  return [`Only the circle (about ${(2 * f.r * k).toFixed(1)} m across) is rebuilt; everything else stays.`,
+    '1. Same phone, same grip, same video setting as the first walk.',
+    '2. Same lights if you can. Colour is matched for you; sun patches and shadows are not.',
+    `3. Start about ${back.toFixed(1)} m back, where the first walk passed.`,
+    '4. Walk slowly around the spot for 20-40 s, at chest height, then waist height. Keep it in view.',
+    '5. Send the clip with this spot.'].join('\n'); }
 export const fmtLen = (m) => (m < 1 ? Math.round(m * 100) + ' cm' : m.toFixed(2) + ' m');
 // search words of a place, as the object layer's `words`
 export const poiWords = (p) => [p.name, p.category, p.note, p.linkLabel].filter(Boolean).join(' ').toLowerCase();

@@ -1097,3 +1097,21 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   re-filmed spot the old cameras never saw (skipped for patch runs); gsplat recompiling for 5 min (the stored build is
   unpacked first); half-precision keypoints in triangulation; pruned splats still cloned; old features checked against the
   old model before use. Confirmed right: camera frames, undistortion, the PLY layout, gsplat shapes, the hloc calls.
+
+### 12 Dec: fix one spot, the owner's two asks: different light, and very easy to use
+- Light (owner: "the model at night, free in the morning"): `patch_train.py` fits one colour map from the clip to the old model's
+  light on the untouched surroundings each clip frame sees (all frames pooled, worst 25 % dropped 3 times: parallax, moved
+  things), affine plus a square term per channel, and trains on the matched frames. Reported as `light_match` (PSNR before /
+  after matching, gain at mid grey). Below 22 dB after matching it says the light differs in more than colour (sun patches,
+  shadows, lamps), which no map undoes: re-film with the same lights. Not yet run on a real day/night pair.
+- Easy to use: admin mode of the tour, panel "Spots to re-film": "Mark a bad spot", tap the area, a dashed ring shows the part
+  that will be rebuilt (small / medium / large: 0.6 / 1.2 / 2 m across, tap the row to change), "How to film" opens a five-step
+  card at the spot (same phone and grip, same lights, start N m back where the first walk passed, 20-40 s around it at two
+  heights). Spots are saved with the places (pois.json `fixes`, kept on republish). Checked in the browser at laptop and phone
+  size on the local switch-room copy: marked, ring, card, size change, saved draft; no page errors.
+- The fix job takes the spot: `spot: [x, y, z, r]` or `{space, folder, n}` in the run settings -> PATCH_SPOT; the spot is mapped
+  from the tour's metres back into the model with the old run's level matrix and walk-height scale (make_tour.build inverted),
+  and only that ball is retrained.
+- Still missing for a one-tap flow: sending the clip from the tour or the phone straight into a fix job. Today the clip goes
+  through a run started here.
+- Also fixed: the website's quality preset lacked FAST_SPV (steps per frame, 11 Dec), its test failed.

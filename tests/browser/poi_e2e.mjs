@@ -328,6 +328,19 @@ test('one taped length sets the scale; more taped lengths make the accuracy shee
   assert.equal(a.worst_cm, 1.5); assert.ok(Math.abs(a.mean_abs_pct - 1.05) < 0.11); assert.equal(C.accuracy(null, []).mean_abs_pct, null);
   assert.equal(C.fmtLen(0.923), '92 cm'); assert.equal(C.fmtLen(3.456), '3.46 m');
 });
+test('spots to re-film: kept in pois.json, read back safely, the filming card', () => {
+  const f = C.makeFix([1.23456, 0.8, -2], [3, 1.3, -2], 0.6, 1700000000000);
+  assert.deepEqual(f.pos, [1.235, 0.8, -2]); assert.equal(f.r, 0.6); assert.deepEqual(f.from, [3, 1.3, -2]); assert.equal(C.makeFix([1, NaN, 0], null), null);
+  assert.equal(C.makeFix([0, 0, 0], null, 7).r, 0.6, 'unknown size: medium');
+  const file = C.poisFile([], 1700000000000, [], { fixes: [f] }); assert.equal(file.fixes.length, 1); assert.equal('fixes' in C.poisFile([], 1, [], { fixes: [] }), false);
+  const back = C.readFixes(JSON.parse(JSON.stringify(file))); assert.deepEqual(back[0].pos, f.pos); assert.equal(back[0].id, f.id);
+  assert.equal(C.readFixes({ fixes: [null, { id: 'x', pos: [1, 2] }, { id: 'y', pos: [1, 2, 3], r: 99 }, 'z'] }).length, 1);
+  assert.equal(C.readFixes({ fixes: [{ id: 'y', pos: [1, 2, 3], r: 99 }] })[0].r, 0.6); assert.deepEqual(C.readFixes(null), []);
+  assert.deepEqual([0.3, 0.6, 1].map(C.nextFixSize), [0.6, 1, 0.3]); assert.deepEqual([0.3, 0.6, 1].map(C.fixSizeName), ['small', 'medium', 'large']);
+  const g = C.fixGuide(f); assert.match(g, /1\.2 m across/); assert.match(g, /2\.8 m back/); assert.match(g, /Same lights/); assert.equal(g.split('\n').length, 6);
+  assert.match(C.fixGuide(C.makeFix([0, 0, 0], null, 0.3)), /0\.6 m across.*\n[^]*2\.5 m back/);
+});
+
 
 test('next instruction in words: turns with landmarks, facing the wrong way, the destination side', () => {
   const pts = [[0, 0, 0], [4, 0, 0], [4, 0, 3]], places = [{ name: 'Panel 2', pos: [4.5, 1, -0.5] }, { name: 'Exit', pos: [4, 1, 3.2] }], goal = { name: 'Exit', pos: [3.2, 1, 3.2] };

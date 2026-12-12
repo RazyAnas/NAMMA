@@ -12,7 +12,8 @@ Usage (gsplat examples dir on PYTHONPATH): python patch_train.py <old data dir: 
        <register out dir> <new frames dir> <out dir>
 Env:   PATCH_STEPS (4000), PATCH_HOLD (5: every 5th new frame held out for the check), PATCH_OLD (0: the region learns
        from the clip only; 1: also from old frames that see it), PATCH_HOLE ('' | 'a,b': test only, cut a hole where old frames
-       a..b look, see patch_job.py), PATCH_LIGHT (1: match the clip's light to the old model's, see 'lighting')
+       a..b look, see patch_job.py), PATCH_LIGHT (1: match the clip's light to the old model's, see 'lighting'),
+       PATCH_SPOT ('x,y,z,r': the spot marked in the tour, room metres; else the region the clip covers)
 Out:   <out>/model.ply (whole model, spot replaced), damaged.ply (hole test), patch_report.json, compare.jpg"""
 import json, math, os, sys, time
 import numpy as np, torch, torch.nn.functional as Fn, cv2
@@ -67,17 +68,32 @@ if os.environ.get('PATCH_HOLE'):
 assert len(sxyz) >= 30, f'only {len(sxyz)} new 3D points: the clip has too little parallax or overlap to place a fix'
 keep = inside(sxyz, box_of(sxyz, 2, 98, 0.0)); sxyz, srgb = sxyz[keep], srgb[keep]
 region = box_of(np.concatenate([sxyz, c2w_new[:, :3, 3]]), 3, 97, 0.1)
+spot = None
+if os.environ.get('PATCH_SPOT'):                                                      # the spot the admin marked in the tour (pois.json
+    x, y, z, rr_ = map(float, os.environ['PATCH_SPOT'].split(','))                    # `fixes`, room metres) -> this model's world: the
+    lv = f'{DATA}/full/level.json'; assert os.path.exists(lv), 'PATCH_SPOT needs the old run\'s full/level.json'   # tour's own map, inverted
+    Mv = np.array(json.load(open(lv))['matrix']); Rv, tv = Mv[:3, :3], Mv[:3, 3]
+    sv = float(1.35 / max(np.median(p.camtoworlds[:, :3, 3] @ Rv[1] + tv[1]), 1e-6))   # make_tour.build: room = (model R^T + t) * s
+    c_ = (np.array([x, y, z]) / sv - tv) @ Rv; h_ = rr_ / sv
+    spot = (c_ - h_, c_ + h_); clip_box = region
+    seen = inside(np.concatenate([sxyz, c2w_new[:, :3, 3]]), (spot[0] - 3 * h_, spot[1] + 3 * h_)).mean()
+    say(f'marked spot: {rr_} m ball -> {2 * h_:.3f} scene units; clip points near it: {seen * 100:.0f} %')
+    assert inside(sxyz, spot).sum() >= 10 or inside(mb := damaged['means'].cpu().numpy(), spot).sum() >= 10, \
+        'the marked spot is empty in both the old model and the clip: check that the clip films that spot'
+    region = spot; sxyz, srgb = sxyz[inside(sxyz, (spot[0] - 0.1 * h_, spot[1] + 0.1 * h_))], srgb[inside(sxyz, (spot[0] - 0.1 * h_, spot[1] + 0.1 * h_))]
+    assert len(sxyz) >= 10 or os.environ.get('PATCH_SIM'), f'only {len(sxyz)} new 3D points inside the marked spot: film closer to it, slowly, with more sideways movement'
 mb = damaged['means'].cpu().numpy(); act = inside(mb, region)
 frozen = take(damaged, torch.from_numpy(~act).to(dev)); active0 = take(damaged, torch.from_numpy(act).to(dev))
 say(f'region {np.round(region[1] - region[0], 2).tolist()} (scene units): {int(act.sum())} old splats retrained ({act.mean() * 100:.1f} %), {int((~act).sum())} frozen')
 if hole is not None: say('hole box inside the region:', bool(np.all(hole[0] >= region[0]) and np.all(hole[1] <= region[1])))
 
 # seeds -> new splats (3DGS init: scale = mean distance to the 3 nearest seeds)
+if len(sxyz) < 4: sxyz, srgb = sxyz[:0], srgb[:0]                                   # no new points there: the old splats alone are retrained
 xs = torch.tensor(sxyz, device=dev); nn_ = torch.empty(len(xs), device=dev)
 for i in range(0, len(xs), 4096):                                                  # 3 nearest seeds, in chunks (100k seeds x 100k = 40 GB at once)
     d = torch.cdist(xs[i:i + 4096], xs); d[torch.arange(d.shape[0]), torch.arange(i, i + d.shape[0])] = 1e9
     nn_[i:i + 4096] = d.topk(3, largest=False).values.mean(1)
-nn_ = nn_.clamp(1e-4, 0.05 * SC); del d
+nn_ = nn_.clamp(1e-4, 0.05 * SC)
 C0 = 0.28209479177387814
 seed = dict(means=xs, sh0=((torch.tensor(srgb, device=dev).float() / 255 - 0.5) / C0)[:, None, :], shN=torch.zeros(len(xs), active0['shN'].shape[1], 3, device=dev),
             opacities=torch.logit(torch.full((len(xs),), 0.1, device=dev)), scales=torch.log(nn_)[:, None].repeat(1, 3),
@@ -241,5 +257,5 @@ rep = dict(new_frames=rr['new_frames'], placed=len(new_names), held_out=len(held
            old_views_of_spot=dict(frames=len(old_ev), before_fair=round(float(np.mean([x[0] for x in old_ev])), 2) if old_ev else None,
                                   damaged_fair=round(float(np.mean([x[1] for x in old_ev])), 2) if old_ev and hole is not None else None,
                                   after_fair=round(float(np.mean([x[2] for x in old_ev])), 2) if old_ev else None),
-           light_match=light, used_old_frames=len(old_ok), far_views_unchanged_psnr=same, hole_test=hole is not None, per_frame=ev)
+           light_match=light, spot=None if spot is None else dict(room=os.environ['PATCH_SPOT'], scene_box=[np.round(spot[0], 4).tolist(), np.round(spot[1], 4).tolist()]), used_old_frames=len(old_ok), far_views_unchanged_psnr=same, hole_test=hole is not None, per_frame=ev)
 json.dump(rep, open(f'{OUT}/patch_report.json', 'w'), indent=1); say('PATCH', json.dumps({k: v for k, v in rep.items() if k != 'per_frame'}))
