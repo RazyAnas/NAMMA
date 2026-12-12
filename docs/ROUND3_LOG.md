@@ -1121,3 +1121,9 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   pushed over it ran and completed in 30 s. So the account has GPU; the first push was stuck on Kaggle's side (cause unknown).
 - The 4K test restarted there (BIGRUN.json n=2, GitHub run 48963658507), in parallel with run 9 / run 10 on the first account.
 - Run 10 stays on the first account: it attaches run 7's output, which is a private kernel of that account.
+
+### 12 Dec: run 9, EA PERF-GS on Kaggle: cannot run there
+- Kaggle held the job "queued" for 276 min (07:16 to 11:51 UTC), then it ran 9 min.
+- Result: no Vulkan driver in Kaggle's container. The GPU is exposed with driver capabilities "compute,utility" only (no graphics), so `vkCreateInstance` finds no drivers (ERROR_INCOMPATIBLE_DRIVER). PERF-GS is Vulkan-only, so it cannot run on Kaggle at all. Dropped; gsplat stays the trainer.
+- Risk noted for Day 1: a 4.6-hour Kaggle queue on the first account. Keep both accounts free on 15 Dec and push the venue run to whichever starts first.
+- Run 10 (spot fix) is now running on the first account; the 4K test runs on the second.
