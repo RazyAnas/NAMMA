@@ -17,8 +17,6 @@ jobs:
         include:
           - account: first
             stuck: namma-patch
-          - account: second
-            stuck: namma-4k
     steps:
       - run: pip install -q kaggle==2.2.5
       - name: Same settings as the queued job, then without internet and data
@@ -54,7 +52,7 @@ jobs:
                   if s != st: print(f'  [{(time.time() - t0) / 60:4.1f} min]', s[-70:]); st = s
                   if any(w in s for w in ('complete', 'error', 'cancel', 'running')): break
               return 'started' if any(w in st for w in ('complete', 'running')) else st[-60:]
-          # step 5 (12 Dec): the fix is in (gh_run.py: the job fetches its own inputs). The stuck versions are removed so the
+          # step 6 (12 Dec): remove the broken run-10 push (links in the environment) still queued; the fix is in (gh_run.py: the job fetches its own inputs). The stuck versions are removed so the
           # runs can be pushed again; only a job that is still QUEUED (never ran, no output) is removed.
           st = kg('kernels', 'status', f'{u}/{stuck}')
           if 'queued' in st.lower(): print('remove the stuck job:', kg('kernels', 'delete', f'{u}/{stuck}', '-y')[-60:])
