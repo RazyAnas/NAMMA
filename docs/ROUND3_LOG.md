@@ -1059,3 +1059,18 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - Kaggle kept `namma-4k` (second account) "queued" from 16:48 UTC on 11 Dec; it never ran. The first GitHub job and
   `collect1` each waited 6 h; `collect2` is waiting now. No result, no tour. Cause not visible from GitHub (the status
   never changed from queued). Next: rerun the same settings on the first account as soon as run 9 (PERF-GS) frees it.
+
+### 12 Dec: re-filming one bad spot without redoing the venue (research, nothing built)
+- Best fit: CL-Splats (ICCV 2025, github.com/jan-ackermann/cl-splats; MIT for its own code, parts under the Inria 3DGS
+  licence). Runs on gsplat, adds new frames to the old COLMAP model, finds the changed area from DINOv2 features and
+  retrains only inside it: 10–30 new images, 5k steps in 40 s, 28.2 dB real scenes (authors' numbers, Quadro RTX 6000/A100;
+  not tried on a T4). Others: ReScene (Nov 2026, no licence), 3DGS-CD (Apache-2.0, change detection only), FocusGS
+  (Jul 2026, local repair +7.91 dB in the region, no code), GaussianUpdate (no code).
+- Placing the clip: COLMAP image_registrator / hloc localisation into the old model, no fresh bundle adjustment (COLMAP's FAQ:
+  that can move the coordinate frame). Shipping: splat-transform box-cut + merge, then rebuild the streamed scene.
+- Products: Matterport adds scans but makes a new Space (tags redone); Scaniverse fuses new scans into one model; Postshot
+  cannot add images after training starts.
+- Our pipeline today (code read): reuse: keeps only sparse/0 + images; features, matches and database stay in the Kaggle
+  output only; training cannot start from a trained model (--ckpt only evaluates); checkpoints are deleted; no splat merge.
+  Biggest risk: gsplat re-normalises the world from all cameras, so added frames would shift old splats, plan.json and every
+  place unless the old transform is saved and forced.
