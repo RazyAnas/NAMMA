@@ -67,6 +67,18 @@ def bake(src, name):
 
 
 for b in arm.pose.bones: b.rotation_mode = 'QUATERNION'
+# diagnostics (12 Dec: the arms stayed out in the first builds): bone tree around the arms, which groups weight the hands
+print('bones:', [(b.name, b.parent.name if b.parent else None) for b in arm.data.bones if any(k in b.name for k in ('Arm', 'arm', 'Clav', 'Hand', 'Spine2', 'Neck'))][:30])
+for mo in meshes:
+    vg = {g.index: g.name for g in mo.vertex_groups}; miss = sorted(set(vg.values()) - set(arm.data.bones.keys()))
+    print('mesh', mo.name, 'groups', len(vg), 'not bones:', miss[:20], 'modifiers', [(m.type, getattr(m, 'object', None) and m.object.name) for m in mo.modifiers])
+    import collections; cnt = collections.Counter()
+    for v in mo.data.vertices:
+        if v.co.z > 0 and abs(v.co.x) > 0.3 * max(1e-6, max(abs(w.co.x) for w in mo.data.vertices[:1])): pass
+    xs = [abs((mo.matrix_world @ v.co).x) for v in mo.data.vertices]; xm = max(xs)
+    for v, x in zip(mo.data.vertices, xs):
+        if x > 0.8 * xm and v.groups: cnt[vg.get(max(v.groups, key=lambda g: g.weight).group)] += 1
+    print('outermost vertices weighted to:', cnt.most_common(8))
 acts = {}
 for name, path in (('idle', IDLE), ('walk', WALK)):
     objs = imp(path)
@@ -75,6 +87,10 @@ for name, path in (('idle', IDLE), ('walk', WALK)):
     print(name, 'clip frames', tuple(src.animation_data.action.frame_range), 'curves', len(src.animation_data.action.fcurves),
           'clip object rot/scale', tuple(round(x, 3) for x in src.rotation_euler), tuple(round(x, 3) for x in src.scale),
           'char', tuple(round(x, 3) for x in arm.rotation_euler), tuple(round(x, 3) for x in arm.scale))
+    sc = bpy.context.scene; fm = int(sum(src.animation_data.action.frame_range) / 2); sc.frame_set(fm)
+    for bn in ('Bip01 L UpperArm', 'Bip01 L Forearm', 'Bip01 L Thigh'):
+        if bn in src.pose.bones: print(name, bn, 'clip rot at mid frame', [round(x, 3) for x in src.pose.bones[bn].rotation_quaternion], 'mode', src.pose.bones[bn].rotation_mode,
+                                      'keyed', any(bn in fc.data_path for fc in src.animation_data.action.fcurves))
     acts[name] = bake(src, name)
     for o in objs: bpy.data.objects.remove(o, do_unlink=True)
 for act in acts.values(): detravel(act)
