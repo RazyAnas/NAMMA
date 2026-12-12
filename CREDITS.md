@@ -18,6 +18,7 @@ Round 3 rule 4 asks for original work, with third-party tools credited and their
 | CLIP ViT-B/32 (OpenAI), browser copy `Xenova/clip-vit-base-patch32` | MIT (OpenAI CLIP repository) | text half of "find anything" search, in the page |
 | Transformers.js (`@huggingface/transformers`) | Apache-2.0 | runs that search model in the browser |
 | `@huggingface/hub` | MIT | saves the admin's places to the tour (admin mode only) |
+| Microsoft Rocketbox avatar `Male_Adult_01` with the `m_idle_breathe_01` and `m_walk_neutral_01` clips (github.com/microsoft/Microsoft-Rocketbox) | MIT | the optional walking guide (`avatar.glb`, Settings > Walking guide); converted with Blender 4.2 (GPL, build time only) and gltf-transform (MIT, build time) |
 
 ## Building a tour (runs on Kaggle and GitHub runners; nothing of it is shipped to visitors)
 

@@ -986,3 +986,34 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - To read: stage minutes (queue, frames, cameras, training, tour), both scores and needles for each model, which model the
   chooser shipped, Gemini places and their minutes, the tour on phone and laptop sizes.
 
+
+### 12 Dec: run 8 result (floor scale, raw video to published tour)
+- Done in 246 min on Kaggle plus GitHub (no queue this time). Stages: frames 40.2 min (1,000 of 62,458), cameras 70.2 min
+  (predicted 41; 900 of 1,000 placed, 2 separate models, mapping 30.3 min), dense start 1.5, preview training 11.5, full
+  training 75.1, objects 9.8, mesh 22.3, tour build and Gemini places about 30.
+- Scores, 113 held-out views: quality recipe (28k, 1.5 M) 20.89 plain / 23.30 fair, needles 0.4 %, churn 17.5 %, flat
+  61.6 %; 7k preview (1 M) 22.88 plain / 24.60 fair, needles 3.2 %. The preview won and shipped. So at floor scale the
+  short run beats the long one on both scores; run 4's 26.02 was neither number from this recipe and frame set.
+- Gemini: 18 places from 40 frames (seating areas, desks, doors, printer, chairs, table). Building log: 79.6 m2 walkable,
+  room 11.7 x 10.4 m, scene 56.8 MB, cost 0.
+- Tour checked at laptop (1440x900) and phone size: loads with the packed script, no errors, 18 places, guided tour offered.
+- Not good yet: 10 % of frames not placed again, the camera stage 70 min instead of 41, and the long recipe overfits at
+  this size (17.5 % churn, 62 % flat). Day 1 recipe for a floor: the 7k preview, about 3.5 h from upload to tour.
+
+### 12 Dec: walking guide (owner: "a photorealistic one for fun, from settings, we can enable")
+- Microsoft Rocketbox `Male_Adult_01` (MIT), idle and walk clips, built by `scripts/avatar/build_avatar.py` on a GitHub
+  runner (`.github/workflows/avatar.yml`, Blender 4.2 headless): clips re-made on the character bone by bone (copying the
+  curves left the arms out, the two files have different rest poses), the walk's travel taken out, textures to WebP with
+  gltf-transform. 1.0 MB (`colab/real_scenes/final/avatar/avatar.glb`), copied into every new or updated tour.
+- `avatar_overlay.js`: Settings > Walking guide, Off by default; loads the file only when switched on. In walk mode the guide
+  stands 1.8 m ahead (along the route when one is shown), walks when you move (clip speed follows yours) and idles when you
+  stop; hidden when a wall is closer than 0.7 m at knee, chest or head height, or there is no floor under it.
+- The viewer's engine build has no animation system, so the clips are sampled by hand (161 channels per clip); the viewer has
+  no lights for meshes, so the guide shows its own texture colours (it rendered black first).
+- Checked on the local switch-room copy, laptop and phone size: 1.73 m tall, stands on the floor, arms swing, 60 fps with it
+  on and off; 21 browser and 176 pipeline tests pass. Not checked: a real phone, a route-led walk, a published tour.
+
+### 12 Dec: GeoFix v2 read; run 9 (PERF-GS) started
+- GeoFix v2 (arxiv 2612.08438v2): no code ("coming soon"), sparse views only (6-12), 2.3-5.7 s per view at viewing time. Not usable.
+- Run 9 on the first account: EA SEED PERF-GS (BSD-3, Vulkan) on run 7's switch-room frames, Quality and Quality+.
+  First question is whether Kaggle exposes NVIDIA Vulkan. Baseline: 26.95 plain / 30.09 fair.

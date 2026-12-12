@@ -535,7 +535,9 @@ def _places_js():
     except OSError: agent = ''
     try: photo = rd('photo_overlay.js')      # real-photo detail (11 Dec); it stays off unless the tour has a photos.json
     except OSError: photo = ''
-    return '  {\n' + re.sub(r'(?m)^export\s+', '', core) + '\n' + ui + '\n' + guide + '\n' + agent + '\n' + photo + '\n  }'
+    try: avatar = rd('avatar_overlay.js')    # walking guide (12 Dec): off until Settings > Walking guide; fetches avatar.glb only then
+    except OSError: avatar = ''
+    return '  {\n' + re.sub(r'(?m)^export\s+', '', core) + '\n' + ui + '\n' + guide + '\n' + agent + '\n' + photo + '\n' + avatar + '\n  }'
 
 OVERLAY = OVERLAY.replace('/*NM_POI*/', _places_js())
 
@@ -1365,6 +1367,13 @@ JS_LOADER = ("const { createViewer } = await (async () => { const v = '%V%', p =
              " window.nammaJsGz = 1; return m; } catch (e) { window.nammaJsGz = 0; return await import(p); } })();")
 
 
+def copy_avatar(tour):
+    """avatar.glb (the walking guide's character, scripts/avatar/build_avatar.py) into the tour, if the repo has it."""
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'avatar', 'avatar.glb')
+    if os.path.exists(src): shutil.copy(src, os.path.join(tour, 'avatar.glb')); return os.path.getsize(src)
+    return None
+
+
 def gzip_js(tour):
     """index.js.gzb beside index.js: the same script gzipped, for JS_LOADER. Returns its size in bytes, or None."""
     import gzip
@@ -1473,7 +1482,7 @@ def build(run, tour, public, st='npx --no-install splat-transform'):
     nav = navgrid(tour)                                                                    # walkable grid for routes to places
     shutil.copy(f'{public}/index.css', tour)
     js = open(f'{public}/index.js').read()
-    assert 'WALK_MIN_HORIZONTAL_RANGE = 5' in js; open(f'{tour}/index.js', 'w').write(patch_js(js)); minify_js(f'{tour}/index.js'); gzip_js(tour)
+    assert 'WALK_MIN_HORIZONTAL_RANGE = 5' in js; open(f'{tour}/index.js', 'w').write(patch_js(js)); minify_js(f'{tour}/index.js'); gzip_js(tour); copy_avatar(tour)
     html = open(f'{public}/index.html').read(); a = html.index('id="sse-bootstrap">') + len('id="sse-bootstrap">'); c = html.index('</script>', a)
     html = (html[:a] + '\n' + json.dumps(boot) + '\n        ' + html[c:]).replace('<title>SuperSplat Viewer</title>', '<title>NAMMA 3D tour</title>')
     nsp = len(v) - int(bad.sum()); bud = max(4, int(np.ceil(nsp / 1e6)) + 1)                 # the viewer's splat budget, millions
