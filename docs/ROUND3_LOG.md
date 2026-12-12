@@ -1148,3 +1148,17 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   T4 queue today, not our accounts. Run 9 waited 276 min the same way. Our jobs ask for a T4 with internet and datasets; the
   check that ran at once had neither. Not tested whether that matters.
 - Day 1 consequence: a queue of 3-5 h is possible. Push the venue run on both accounts the minute the video is uploaded.
+
+### 12 Dec, 16:35 UTC: Kaggle queue fixed for free (jobs fetch their own inputs)
+- Cause, measured with 1-minute GPU test jobs on both accounts (kaggle-diag.yml, kaggle-fetch-test.yml): jobs with attached
+  datasets mostly sat "queued" (3 of 8 started within 4 min); jobs with nothing attached started in under 20 s (7 of 7).
+  The stuck jobs (run 10 since 12:04, the 4K test since 10:31) were not account problems.
+- Fix: gh_run.py asks Kaggle's API for short-lived download links of the inputs (datasets: signed links valid 3 days; an
+  earlier job's output: one link per file) and puts them in front of run.py as a Python constant (an environment variable
+  broke every subprocess: 610 links, "Argument list too long"). The job downloads them into /kaggle/temp/input
+  (/kaggle/input is read-only); run.py, patch_job.py, patch_register.py and sfm_hloc.py read NAMMA_INPUT. Links are never
+  printed (public log). "attach": true in a run's settings keeps the old way. Test: 555 MB of weights in 5–15 s.
+- Restarted: 4K test (BIGRUN n=4, anasrazy/namma-4k) and run 10 (FASTRUN, now suryanshsinha28/namma-patch2): both RUNNING
+  within minutes. The stuck queued versions (no output) were deleted first.
+- Not yet proven: a whole run end to end with fetched inputs (both running now).
+- Day 1 rule stays: push the venue run to both accounts as soon as the video is in.
