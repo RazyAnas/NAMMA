@@ -1051,3 +1051,11 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - Checked on the local copy: jump rose 0.78 m and landed back to 0.00, state 'air' seen; crouch and stand restored the eye
   and capsule; Shift+W ran (state 'run'); running into the back wall stopped at the same point in first and third person
   (collision holds); crouch at phone size with its button. Not checked: a real phone, stairs.
+- Published in place on the third-person copy (live check passed, spots 0.93–0.96). Checked on the live link at laptop and
+  phone size: 4 clips load, jump rose 0.77–0.78 m and landed, crouch eye 0.72 / capsule 0.93, stand 1.2 / 1.5, Shift+W = run,
+  60 fps on the test laptop, crouch button shown on phone size, help card has the crouch line.
+
+### 12 Dec: the 4K test never started
+- Kaggle kept `namma-4k` (second account) "queued" from 16:48 UTC on 11 Dec; it never ran. The first GitHub job and
+  `collect1` each waited 6 h; `collect2` is waiting now. No result, no tour. Cause not visible from GitHub (the status
+  never changed from queued). Next: rerun the same settings on the first account as soon as run 9 (PERF-GS) frees it.
