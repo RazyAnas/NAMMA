@@ -31,7 +31,7 @@ jobs:
           for t in $(curl -sSf "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/contents/Assets/Avatars/Adults/$CHAR/Textures" | python3 -c "import sys,json;print(' '.join(x['name'] for x in json.load(sys.stdin)))"); do
             curl -sSfL "$RB/Avatars/Adults/$CHAR/Textures/$t" -o $d/Textures/$t; cp $d/Textures/$t $d/Export/$t; done
           curl -sSfL "$RB/Animations/all_animations_max_motextr_static/$IDLE.max.fbx" -o work/anim/idle.fbx
-          curl -sSfL "$RB/Animations/all_animations_max_motextr_static/$WALK.max.fbx" -o work/anim/walk.fbx
+          curl -sSfL "$RB/Animations/all_animations_max_motextr_xy/$WALK.max.fbx" -o work/anim/walk.fbx
           ls -la $d/Export $d/Textures work/anim
       - name: Convert
         run: |

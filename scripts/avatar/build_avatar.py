@@ -3,7 +3,7 @@ and a walk clip, as one GLB for the tour's optional walking avatar (owner, 12 De
 settings"). Run by .github/workflows/avatar.yml:
     blender -b -P build_avatar.py -- <character.fbx> <idle.fbx> <walk.fbx> <out.glb> <preview.png>
 The character FBX keeps its textures beside it (the workflow puts the TGAs there). Only the most detailed mesh is kept,
-textures go to 1024 px, the clips are 'idle' and 'walk' (in place: the '_static' exports), and a preview is rendered."""
+textures go to 1024 px, the clips are 'idle' and 'walk' (idle from the '_static' exports; the walk from '_xy' with its travel removed), and a preview is rendered."""
 import bpy, sys, os, math
 
 a = sys.argv[sys.argv.index('--') + 1:]
@@ -38,12 +38,18 @@ for name, path in (('idle', IDLE), ('walk', WALK)):
     print(name, 'frames', tuple(act.frame_range), 'curves', len(act.fcurves))
     for o in objs: bpy.data.objects.remove(o, do_unlink=True)
 
-# in place: the root (Bip01) keeps its height bob but not its travel over the floor
+# in place: the walk clip travels (the '_xy' export); the root's steady drift is taken out of every location channel of Bip01
+# (value minus the straight line from its first to its last key), so its bob and sway stay and the travel goes
 for act in acts.values():
     for fc in act.fcurves:
-        if fc.data_path.endswith('location') and '"Bip01"' in fc.data_path and fc.array_index in (0, 1):
-            v0 = fc.keyframe_points[0].co[1] if fc.keyframe_points else 0
-            for k in fc.keyframe_points: k.co[1] = v0; k.handle_left[1] = v0; k.handle_right[1] = v0
+        if fc.data_path.endswith('location') and '"Bip01"' in fc.data_path and len(fc.keyframe_points) > 1:
+            k0, k1 = fc.keyframe_points[0].co, fc.keyframe_points[-1].co
+            span = (k1[0] - k0[0]) or 1.0; d = k1[1] - k0[1]
+            if abs(d) < 1e-4: continue
+            for k in fc.keyframe_points:
+                off = k0[1] + d * (k.co[0] - k0[0]) / span
+                k.co[1] -= off - k0[1]; k.handle_left[1] -= off - k0[1]; k.handle_right[1] -= off - k0[1]
+            print(act.name, fc.data_path, fc.array_index, 'travel removed:', round(d, 3))
 
 arm.animation_data_create()
 for name, act in acts.items():
