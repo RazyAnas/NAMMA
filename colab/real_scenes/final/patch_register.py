@@ -43,6 +43,10 @@ for d, names in ((OLD_IM, old_names), (NEW_IM, new_names)):
 fc, mc = extract_features.confs['aliked-n16'], match_features.confs['aliked+lightglue']
 feats = OUT / 'feats.h5'; old_feats = next(iter(sorted(Path(WORK0).glob(f"{fc['output']}.h5"))), None) if WORK0 else None
 if old_feats: shutil.copy(old_feats, feats); say('old features reused from', old_feats.name)     # hloc skips names already in the file
+else: say('WARNING: no old features (sfm_work): re-extracted; their keypoint order may not match the old model')
+if old_feats:                                                                       # the old model's points2D index these keypoints
+    for im in list(ref.images.values())[:5]:
+        assert len(get_keypoints(feats, im.name)) == len(im.points2D), f'old features of {im.name} do not match the old model (sfm_work is not this model\'s)'
 extract_features.main(fc, ALL, feature_path=feats, image_list=(new_names if old_feats else old_names + new_names))
 
 # look-alike old frames for each new frame: NetVLAD (the old solve's), else MegaLoc
@@ -101,7 +105,7 @@ for a, b in seq_pairs:
     try: m, _ = get_matches(matches, a, b)
     except Exception: continue
     if len(m) < 8: continue
-    ka, kb = get_keypoints(feats, a)[m[:, 0]] + 0.5, get_keypoints(feats, b)[m[:, 1]] + 0.5     # COLMAP pixel centres
+    ka = get_keypoints(feats, a)[m[:, 0]].astype(np.float64) + 0.5; kb = get_keypoints(feats, b)[m[:, 1]].astype(np.float64) + 0.5   # COLMAP pixel centres (hloc stores float16)
     ua, ub = undist(ka), undist(kb); Pa, Pb = K @ poses[a][:3], K @ poses[b][:3]
     X = cv2.triangulatePoints(Pa, Pb, ua.T, ub.T); X = (X[:3] / X[3:]).T
     ok = np.ones(len(X), bool)
@@ -116,10 +120,15 @@ for a, b in seq_pairs:
     im = cv2.imread(str(NEW_IM / a))[..., ::-1]; px = np.clip(ka[ok].astype(int), 0, [im.shape[1] - 1, im.shape[0] - 1])
     xyz.append(X[ok]); rgb.append(im[px[:, 1], px[:, 0]])
 xyz = np.concatenate(xyz) if xyz else np.zeros((0, 3)); rgb = np.concatenate(rgb) if rgb else np.zeros((0, 3), np.uint8)
+n_raw = len(xyz)                                                                    # the same point comes back from up to 6 pairs:
+if n_raw:                                                                           # one per small voxel, at most 100k (seeds, not the model)
+    ext = np.percentile(xyz, 98, 0) - np.percentile(xyz, 2, 0); v = max(float(ext.max()) / 400, 1e-6)
+    _, first = np.unique(np.floor(xyz / v).astype(np.int64), axis=0, return_index=True); xyz, rgb = xyz[first], rgb[first]
+    if len(xyz) > 100_000: pick = np.random.default_rng(0).choice(len(xyz), 100_000, replace=False); xyz, rgb = xyz[pick], rgb[pick]
 np.savez(OUT / 'seeds.npz', xyz=xyz.astype(np.float32), rgb=rgb.astype(np.uint8))
 json.dump(dict(camera=dict(model=cam.model.name, width=cam.width, height=cam.height, params=[float(x) for x in cam.params]),
                frames={q: dict(cam_from_world=poses[q].tolist(), inliers=inl[q]) for q in sorted(poses)}),
           open(OUT / 'patch_cams.json', 'w'))
 rep = dict(new_frames=len(new_names), localised=len(poses), inliers_median=int(np.median([inl[q] for q in poses])),
-           failed=sorted(set(new_names) - set(poses)), seeds=int(len(xyz)), retrieval=gname, minutes=round((time.time() - T0) / 60, 1))
+           failed=sorted(set(new_names) - set(poses)), seeds=int(len(xyz)), seeds_raw=int(n_raw), retrieval=gname, minutes=round((time.time() - T0) / 60, 1))
 json.dump(rep, open(OUT / 'register_report.json', 'w'), indent=1); say('REGISTER', json.dumps({k: v for k, v in rep.items() if k != 'failed'}))

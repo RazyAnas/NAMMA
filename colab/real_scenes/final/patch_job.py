@@ -63,6 +63,11 @@ def run(g):
 
     # 3 retrain only that region
     g['dep_proc'].wait(); sh(f'grep -v "^\\s*$" {W}/deps.log | tail -4'); t = time.time()
+    tgz = glob.glob('/kaggle/input/**/gsplat_ext.tgz', recursive=True)                 # namma-prep's compiled gsplat, like run.py
+    if tgz:
+        sh(f'mkdir -p ~/.cache && tar xzf {tgz[0]} -C ~/.cache')
+        sh('find $(python -c "import importlib.util, os; print(os.path.dirname(importlib.util.find_spec(\'gsplat\').origin))") -exec touch -d "2000-01-01" {} +')
+    sh(f'python {F}/gsplat_warm.py', check=True)
     env = f'PATCH_HOLE={hole} ' if hole else ''
     rc = sh(f'cd {EX} && {env}PYTHONUNBUFFERED=1 PYTHONPATH={EX}:{F}:$PYTHONPATH python {F}/patch_train.py {R0} {R0}/full/model.ply {reg} {new} {O}/patch')
     assert rc == 0 and os.path.exists(f'{O}/patch/model.ply'), 'the local retraining failed (see the log above)'
@@ -73,6 +78,9 @@ def run(g):
     for x in ('level.json', 'nav.json'):
         if os.path.exists(f'{R0}/full/{x}'): shutil.copy(f'{R0}/full/{x}', f'{O}/full/{x}')
     if os.path.exists(f'{R0}/full/metrics.json'): shutil.copy(f'{R0}/full/metrics.json', f'{O}/patch/base_metrics.json')
+    rp = json.load(open(f'{O}/patch/patch_report.json'))                              # the runner's check + the tour's build log
+    json.dump(dict(patch=True, splats=rp['splats_after'], heldout_psnr=rp['heldout']['after'], heldout_psnr_exposure_fair=rp['heldout']['after_fair']),
+              open(f'{O}/full/metrics.json', 'w'), indent=1)
     if os.path.exists(f'{O}/patch/damaged.ply'): os.makedirs(f'{O}/damaged', exist_ok=True); shutil.move(f'{O}/patch/damaged.ply', f'{O}/damaged/model.ply')
     shutil.copytree(f'{R0}/sparse', f'{O}/sparse', dirs_exist_ok=True); shutil.copytree(f'{R0}/images', f'{O}/images', dirs_exist_ok=True)
     for x in glob.glob(f'{R0}/objects.json') + glob.glob(f'{R0}/regions.*'): shutil.copy(x, O)

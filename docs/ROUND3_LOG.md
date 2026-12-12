@@ -1091,3 +1091,9 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - Test (PATCH_SIM=hole): a hole cut where the middle of the old walk looks; the "clip" = 36-64 % of the original video (other
   moments than the old frames). Scored on clip frames it never trained on and on the old held-out views of the spot.
 - Not yet proven: anything (first GPU run). Known limits: same phone, same orientation and video size as the original walk.
+- Code review before the first GPU run (independent reviewer, upstream sources checked) found and fixed: seed points unbounded
+  (an N x N distance matrix would exceed the T4: seeds now merged per voxel, at most 100k, nearest neighbours in chunks);
+  a successful patch run would be reported failed (full/metrics.json now written); the tour clean-up pass would delete a
+  re-filmed spot the old cameras never saw (skipped for patch runs); gsplat recompiling for 5 min (the stored build is
+  unpacked first); half-precision keypoints in triangulation; pruned splats still cloned; old features checked against the
+  old model before use. Confirmed right: camera frames, undistortion, the PLY layout, gsplat shapes, the hloc calls.

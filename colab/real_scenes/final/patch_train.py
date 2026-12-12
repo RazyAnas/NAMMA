@@ -56,7 +56,8 @@ inside = lambda x, bx: np.all((x >= bx[0]) & (x <= bx[1]), 1)
 # --- test only: cut a hole where old frames a..b look (the "bad spot"), chosen from the OLD walk, not from the clip
 hole = None; damaged = s0
 if os.environ.get('PATCH_HOLE'):
-    a, b = map(int, os.environ['PATCH_HOLE'].split(',')); nm = p.image_names[(a + b) // 2]
+    a, b = map(int, os.environ['PATCH_HOLE'].split(','))
+    nm = next(p.image_names[i] for i in sorted(range(a, b + 1), key=lambda i: abs(i - (a + b) // 2)) if len(p.point_indices.get(p.image_names[i], [])) > 50)
     pts = p.points[p.point_indices[nm]]; c = np.median(pts, 0); half = np.percentile(np.abs(pts - c), 50, 0) * 1.3
     hole = (c - half, c + half); cut = inside(m0, hole)
     damaged = take(s0, torch.from_numpy(~cut).to(dev)); write_ply(damaged, f'{OUT}/damaged.ply')
@@ -72,7 +73,11 @@ say(f'region {np.round(region[1] - region[0], 2).tolist()} (scene units): {int(a
 if hole is not None: say('hole box inside the region:', bool(np.all(hole[0] >= region[0]) and np.all(hole[1] <= region[1])))
 
 # seeds -> new splats (3DGS init: scale = mean distance to the 3 nearest seeds)
-xs = torch.tensor(sxyz, device=dev); d = torch.cdist(xs, xs); d.fill_diagonal_(1e9); nn_ = d.topk(3, largest=False).values.mean(1).clamp(1e-4, 0.05 * SC); del d
+xs = torch.tensor(sxyz, device=dev); nn_ = torch.empty(len(xs), device=dev)
+for i in range(0, len(xs), 4096):                                                  # 3 nearest seeds, in chunks (100k seeds x 100k = 40 GB at once)
+    d = torch.cdist(xs[i:i + 4096], xs); d[torch.arange(d.shape[0]), torch.arange(i, i + d.shape[0])] = 1e9
+    nn_[i:i + 4096] = d.topk(3, largest=False).values.mean(1)
+nn_ = nn_.clamp(1e-4, 0.05 * SC); del d
 C0 = 0.28209479177387814
 seed = dict(means=xs, sh0=((torch.tensor(srgb, device=dev).float() / 255 - 0.5) / C0)[:, None, :], shN=torch.zeros(len(xs), active0['shN'].shape[1], 3, device=dev),
             opacities=torch.logit(torch.full((len(xs),), 0.1, device=dev)), scales=torch.log(nn_)[:, None].repeat(1, 3),
@@ -152,7 +157,7 @@ for it in range(STEPS):
             keepm = ~split
             op = torch.sigmoid(cur['opacities']); outside = ~torch.from_numpy(inside(cur['means'].cpu().numpy(), (region[0] - 0.25 * (region[1] - region[0]), region[1] + 0.25 * (region[1] - region[0])))).to(dev)
             keepm &= (op > 0.005) & ~outside
-            nxt = cat(cat(take(cur, keepm), take(cur, clone)), cat(kids[0], kids[1]))
+            nxt = cat(cat(take(cur, keepm), take(cur, clone & keepm)), cat(kids[0], kids[1]))
             say(f'step {it}: loss {loss.item():.4f}, {int(clone.sum())} cloned, {int(split.sum())} split, {int((~keepm & ~split).sum())} pruned -> {nxt["means"].shape[0]} active')
             P, opt = make_opt(nxt); acc = torch.zeros(nxt['means'].shape[0], device=dev); cnt = torch.zeros_like(acc)
     elif it % 500 == 0: say(f'step {it}: loss {loss.item():.4f}')

@@ -265,6 +265,7 @@ def tour_step():
     run(f'python {FIN}/make_tour.py plan {T}/gsplat/examples {data} {OUT} {OUT}/tour')
     # clean-up without training (final/solidify.py): drop splats no training view shows (run 4: 27 %, run 6: 59 %, both 0.00 dB)
     try:
+        if src.startswith('patch:'): raise RuntimeError('patch run: no clean-up (it knows only the old cameras and would drop the fixed spot)')
         left = 345 - (time.time() - T0) / 60 - 45                                             # minutes for the view pass: what is left of the job, less the build and publish
         os.environ['SOLID_MAX_MIN'] = str(max(1, round(min(left, 150))))
         run(f'cd {T}/gsplat/examples && SOLID_ONLY_CLEAN=1 PYTHONPATH={T}/gsplat/examples:{FIN}:$PYTHONPATH python {FIN}/solidify.py {data} {OUT}/full/model.ply {OUT}/solid 480 3')
