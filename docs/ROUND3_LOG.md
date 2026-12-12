@@ -1141,3 +1141,10 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - Honest USP verdict for the owner: the basics are shared; ours are one-spot repair (unproven until run 10), the acting
   assistant (not tried on a real phone), Rs 0 per build, and the 30.09 dB room score. Behind on size, measured accuracy and
   automatic place count. 67 yellow marks wait for Tuesday's numbers and run 10.
+
+### 12 Dec, 15:45 UTC: both Kaggle accounts' jobs are queued (new read-only check, kaggle-status.yml)
+- First account: `namma-patch` (run 10) QUEUED since 12:04 UTC. Second account: `namma-4k` QUEUED since 10:31 UTC.
+- Both accounts run GPU jobs (run 7 and 8 started within a minute; the 1-minute GPU check ran at once), so this is Kaggle's
+  T4 queue today, not our accounts. Run 9 waited 276 min the same way. Our jobs ask for a T4 with internet and datasets; the
+  check that ran at once had neither. Not tested whether that matters.
+- Day 1 consequence: a queue of 3-5 h is possible. Push the venue run on both accounts the minute the video is uploaded.
