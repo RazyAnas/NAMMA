@@ -274,7 +274,8 @@ OVERLAY = """<style>
     declutter(items, Math.max(2, 0.03 * f.px), f.w, f.h).forEach((a) => { a.c.setAttribute('cx', a.x); a.c.setAttribute('cy', a.y);
       if (a.t) { a.t.setAttribute('x', a.lx); a.t.setAttribute('y', a.ly); a.t.setAttribute('dominant-baseline', 'central'); } }); };
   const mini = plan2d(false); document.getElementById('nm-mini').appendChild(mini.sv); relabel(mini.sv);
-  const camState = () => { const app = window.app; if (!app) return null; const c = app.root.findComponents('camera')[0]; if (!c) return null;
+  const camState = () => { const av = window.nammaAvatar; if (av && av.eye) return av.eye;   // third-person view: where the person stands, not the camera behind them
+    const app = window.app; if (!app) return null; const c = app.root.findComponents('camera')[0]; if (!c) return null;
     const p = c.entity.getPosition(), fw = c.entity.forward; return { x: p.x, y: p.y, z: p.z, fx: fw.x, fz: fw.z }; };
   const putMe = (m) => { const c = camState(); if (!c) return; const [x, y] = P(c.x, c.z), L = 0.9 * f.px, a = Math.atan2(c.fz, c.fx), s = 0.55;
     m.me.setAttribute('cx', x); m.me.setAttribute('cy', y); m.me.style.display = m.cone.style.display = '';

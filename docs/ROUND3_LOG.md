@@ -1021,3 +1021,18 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   0.93-0.97, no failures or warnings); the guide checked on the live link at phone size: loads, 1.73 m, stands 1.9 m ahead
   in walk mode. Seen: its lower legs fade a little into the floor splats. tour-publish.yml's package install now refreshes
   the package lists first (the first try failed at apt).
+
+### 12 Dec: walking guide becomes a third-person view (owner: "like a game, GTA San Andreas", height adjustable, colours to match)
+- Owner's points on the first version: it moved when you looked around (it stood in front of the camera), it lagged (it was
+  moved in the page's own frame loop, one frame apart from the camera, and eased toward its spot), no height setting, flat colour.
+- Now the person IS the walker: drawn where walk mode puts you, facing the way it walks; WASD / joystick move it; the camera
+  sits behind it on the line you look along (set inside the engine's update, right after the viewer places the camera, so it
+  never lags), so dragging orbits the view around the person and does not move them. Wheel: camera distance (1.2-6 m). A wall
+  behind pulls the camera in (below 0.6 m the person hides, first person for a moment); switched on with a wall right behind,
+  you step forward so the camera fits. Settings > Third-person view: On/Off, person height (1.40-2.00 m), camera distance.
+- Colour: every 12th frame the rendered picture (24 x 24) without the person's box is averaged; the person's colours are tinted
+  to its brightness and colour cast (measured tint in the switch room 0.83-0.91).
+- camState() (routes, floor plan, assistant, guided tour) reports the person's position while it is on.
+- Checked on the local switch-room copy: 54-60 fps on, looking 120 degrees around leaves the person in place (0 m), W walks it
+  2.95 m with the walk clip, height slider 1.71 -> 1.49 m, switching off returns to first person; laptop and phone size
+  screenshots; 21 browser and 176 pipeline tests pass. Not checked: a real phone, touch-drag orbit on a phone, stairs.
