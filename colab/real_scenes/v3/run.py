@@ -46,16 +46,16 @@ say('GPUs:', _g.stdout.strip().replace('\n', ' | ') or 'none')
 if _g.returncode or not _g.stdout.strip():
     raise SystemExit('NO GPU in this Kaggle session (account not phone-verified, or no GPU quota left): stopping before any work')
 # inputs: attached by Kaggle under /kaggle/input, or (12 Dec, the default) fetched here from the links gh_run.py put in
-# NAMMA_FETCH, because jobs with attachments sat queued for hours. /kaggle/input is read-only, so fetched inputs go to
+# NAMMA_FETCH (a line in front of this script), because jobs with attachments sat queued for hours. /kaggle/input is read-only, so fetched inputs go to
 # /kaggle/temp/input with the same layout (<dataset or job name>/...); every reader uses NAMMA_INPUT.
-if os.environ.get('NAMMA_FETCH'):
+if globals().get('NAMMA_FETCH'):
     from concurrent.futures import ThreadPoolExecutor
     INP = '/kaggle/temp/input'; os.environ['NAMMA_INPUT'] = INP; _t = time.time(); _n = 0
     def _get(url, dst):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         r = subprocess.run(['curl', '-fsSL', '--retry', '5', '--retry-delay', '10', '-o', dst, url])
         if r.returncode: raise RuntimeError(f'input download failed ({r.returncode}): {dst[len(INP):]}')
-    for _x in json.loads(os.environ.pop('NAMMA_FETCH')):
+    for _x in json.loads(NAMMA_FETCH):
         _d = f"{INP}/{_x['dir']}"
         if 'zip' in _x:
             _get(_x['zip'], f'{_d}.zip'); shutil.unpack_archive(f'{_d}.zip', _d); os.remove(f'{_d}.zip'); _n += 1

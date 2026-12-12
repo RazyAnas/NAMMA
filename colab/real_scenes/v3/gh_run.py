@@ -215,7 +215,7 @@ else:
         json.dump(meta, open('kern/kernel-metadata.json', 'w'))
         code = open(f'{V}/run.py').read(); first = 'import glob, json, os, shutil, subprocess, sys, time\n'; assert first in code
         code = code.replace(first, first + f'os.environ.update({json.dumps(env)})  # set by gh_run.py\n'
-                            + (f'os.environ["NAMMA_FETCH"] = {json.dumps(json.dumps(fetch))}  # input links (private job; never printed)\n' if fetch else ''), 1)
+                            + (f'NAMMA_FETCH = {json.dumps(json.dumps(fetch))}  # input links (private job; never printed; too long for an environment variable)\n' if fetch else ''), 1)
         open('kern/run.py', 'w').write(code); say('job settings', env, 'inputs', datasets)
         say(kg('kernels', 'push', '-p', 'kern')[1][-400:]); t_push = time.time(); stage('training')
 
