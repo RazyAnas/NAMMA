@@ -54,12 +54,11 @@ jobs:
                   if s != st: print(f'  [{(time.time() - t0) / 60:4.1f} min]', s[-70:]); st = s
                   if any(w in s for w in ('complete', 'error', 'cancel', 'running')): break
               return 'started' if any(w in st for w in ('complete', 'running')) else st[-60:]
-          # step 2 (12 Dec): free the slot taken by the first test, then the bare test
-          print('delete namma-diag-same:', kg('kernels', 'delete', f'{u}/namma-diag-same', '-y')[-200:])
-          time.sleep(20)
-          b = trial('namma-diag-bare', False, False)
-          print('RESULT no internet, no data:', b)
-          if b != 'started':
-              print('delete namma-diag-bare:', kg('kernels', 'delete', f'{u}/namma-diag-bare', '-y')[-120:])
+          # step 3 (12 Dec): bare starts at once, same settings queue. Which one holds it: the data or the internet?
+          for slug, net, data in (('namma-diag-data', False, True), ('namma-diag-net', True, False)):
+              r = trial(slug, net, data, minutes=5)
+              print(f'RESULT internet {net}, data {data}:', r)
+              if r != 'started': print('  delete:', kg('kernels', 'delete', f'{u}/{slug}', '-y')[-80:])
+              time.sleep(15)
           print('stuck job now:', kg('kernels', 'status', f'{u}/{stuck}')[-90:])
           PY
