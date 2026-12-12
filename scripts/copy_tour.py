@@ -38,6 +38,7 @@ def update_page(tour):
     assert 'nm-hcard' in h, 'the new page code (help cards) did not go in'
     wr(f'{tour}/index.js', make_tour.patch_js(js)); assert os.path.getsize(f'{tour}/index.js') > 100000
     if os.environ.get('TOUR_MINIFY', '1') != '0' and not os.environ.get('NAMMA_LOCAL'): make_tour.minify_js(f'{tour}/index.js')
+    make_tour.gzip_js(tour)
     wr(f'{tour}/index.html', h)
     arp = make_tour.ar_page()
     if arp: wr(f'{tour}/ar.html', arp)                                # the two-tap page needs no AR map (10 Dec)

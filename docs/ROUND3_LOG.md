@@ -962,3 +962,19 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   unless `TOUR_PHOTOS=1` (38 MB a tour against the Space's 1 GB). The code stays.
 - Readable text therefore depends on the model itself: the 4K crop run (still on Kaggle) is the test of that.
 
+### 12 Dec: item 3, first picture sooner (packed viewer script)
+- **What:** the static Space sends files uncompressed, so the viewer script went over the line at full size (2.35 MB
+  minified). Each tour now also carries `index.js.gzb` (gzip, 0.63 MB); the page fetches it, unpacks it with the browser's own
+  `DecompressionStream` and imports it. Any failure (browser without it, file missing) imports `index.js` as before.
+  `make_tour.JS_LOADER` / `gzip_js`, in the build, `copy_tour.update_page` and `tour_publish` head.
+- **Measured** (`cdp.mjs --mobile --net 4g`, local streamed copy, scene from the Space):
+  | Script | First picture |
+  |---|---|
+  | unminified 3.88 MB plain / packed 0.88 MB | 7.8, 8.4 s / 5.6, 5.8 s |
+  | published minified 2.35 MB plain / packed 0.63 MB | 6.5 s / 5.5 s |
+  Fallback with the packed file removed: page works (8.8 s, the plain script). No script errors in any run.
+- **Tried and dropped:** holding the collision mesh until the first picture: about 0.4 s sooner (runs vary by a second), but
+  walk mode then came 7-13 s later on 4G.
+- **Still not met:** 3 s. What is left is the coarse level's 16 files from the Space and the viewer's start-up. Not run on a
+  real phone. Applies to tours built or page-updated from now on; no published tour changed.
+

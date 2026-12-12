@@ -1194,6 +1194,8 @@ def head(html, fmt, bud=4, levels=False, poster=None):
     # Collision geometry overlay is opt-in: leave it off unless a visitor explicitly asks for it.
     # This avoids showing the collision volume on first load across desktop and mobile browsers.
     pre += 'if(!q.has("showcollision"))q.set("showcollision","0");'
+    # 12 Dec, tried and dropped: holding the collision mesh until the first picture gained about 0.4 s on throttled 4G (runs vary
+    # by a second) but made walk mode wait 7-13 s longer, since the mesh then had the line to itself only afterwards.
     # Picture quality by device (owner, 27 Nov: "small devices cant handle this so for them quality can be reduced by default ...
     # by default it should be balanced for all devices"). Until now EVERY device got the lowest setting (performance mode =
     # half resolution; measured on the live switch-room tour: a 3024x1724 screen drew 1512x862). Three levels:
@@ -1297,6 +1299,13 @@ def head(html, fmt, bud=4, levels=False, poster=None):
     # Stable tour URLs can leave old assets in browser cache; version all changed files on each publish.
     cache = os.urandom(6).hex()
     html = re.sub(r'href="\./index\.css(?:\?[^"]*)?"', lambda _: f'href="./index.css?v={cache}"', html, count=1)
+    # 12 Dec: the static Space sends files uncompressed, so the 2.35 MB viewer script went over the line as it is (2 s of a
+    # phone's 4G before anything starts). The tour now also carries index.js.gzb (gzip, 0.63 MB); the page fetches that, unpacks
+    # it with the browser's own DecompressionStream and imports it. Any failure (old browser, file missing) imports index.js.
+    loader = JS_LOADER.replace('%V%', cache)
+    html = re.sub(r"import \{ createViewer \} from '\./index\.js(?:\?v=[0-9a-f]*)?';", lambda _: loader, html, count=1)
+    html = re.sub(r"const \{ createViewer \} = await \(async \(\) => \{ const v = '[0-9a-f]*'.*?return await import\(p\); \} \}\)\(\);",
+                  lambda _: loader, html, count=1)                                  # a page built before: the loader renewed
     html = html.replace("from './index.js';", f"from './index.js?v={cache}';", 1)
     html = re.sub(r'("collisionUrl"\s*:\s*")\./collision\.glb(?:\?[^"]*)?(")',
                   lambda m: m.group(1) + f'./collision.glb?v={cache}' + m.group(2), html, count=1)
@@ -1347,6 +1356,24 @@ def write_build_log(tour, budget=None, metrics=None):
     except (OSError, ValueError): old = {}
     new = build_facts(info, budget, metrics); out = dict({k: v for k, v in old.items() if k not in new}, **new)
     json.dump(out, open(f'{tour}/build.json', 'w'), indent=1); return out
+
+
+JS_LOADER = ("const { createViewer } = await (async () => { const v = '%V%', p = new URL('./index.js?v=' + v, location.href).href;"
+             " try { if (typeof DecompressionStream !== 'function') throw 0; const r = await fetch('./index.js.gzb?v=' + v); if (!r.ok) throw 0;"
+             " const t = (await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()).replace(/import\\.meta\\.url/g, JSON.stringify(p));"
+             " if (t.length < 100000) throw 0; const m = await import(URL.createObjectURL(new Blob([t], { type: 'text/javascript' })));"
+             " window.nammaJsGz = 1; return m; } catch (e) { window.nammaJsGz = 0; return await import(p); } })();")
+
+
+def gzip_js(tour):
+    """index.js.gzb beside index.js: the same script gzipped, for JS_LOADER. Returns its size in bytes, or None."""
+    import gzip
+    src = os.path.join(tour, 'index.js')
+    if not os.path.exists(src): return None
+    data = open(src, 'rb').read(); out = os.path.join(tour, 'index.js.gzb')
+    with open(out, 'wb') as f: f.write(gzip.compress(data, 9, mtime=0))
+    print(f'viewer script packed: {len(data) / 1e6:.2f} MB -> {os.path.getsize(out) / 1e6:.2f} MB', flush=True)
+    return os.path.getsize(out)
 
 
 def minify_js(path):
@@ -1446,7 +1473,7 @@ def build(run, tour, public, st='npx --no-install splat-transform'):
     nav = navgrid(tour)                                                                    # walkable grid for routes to places
     shutil.copy(f'{public}/index.css', tour)
     js = open(f'{public}/index.js').read()
-    assert 'WALK_MIN_HORIZONTAL_RANGE = 5' in js; open(f'{tour}/index.js', 'w').write(patch_js(js)); minify_js(f'{tour}/index.js')
+    assert 'WALK_MIN_HORIZONTAL_RANGE = 5' in js; open(f'{tour}/index.js', 'w').write(patch_js(js)); minify_js(f'{tour}/index.js'); gzip_js(tour)
     html = open(f'{public}/index.html').read(); a = html.index('id="sse-bootstrap">') + len('id="sse-bootstrap">'); c = html.index('</script>', a)
     html = (html[:a] + '\n' + json.dumps(boot) + '\n        ' + html[c:]).replace('<title>SuperSplat Viewer</title>', '<title>NAMMA 3D tour</title>')
     nsp = len(v) - int(bad.sum()); bud = max(4, int(np.ceil(nsp / 1e6)) + 1)                 # the viewer's splat budget, millions
