@@ -978,3 +978,11 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - **Still not met:** 3 s. What is left is the coarse level's 16 files from the Space and the viewer's start-up. Not run on a
   real phone. Applies to tours built or page-updated from now on; no published tour changed.
 
+### 12 Dec: run 8 started, Day 1 dress rehearsal at floor scale
+- First Kaggle account (idle; the 4K run is on the second). The 17-minute whole-house test video from the raw video: frames,
+  camera solve, two models side by side, Gemini places, streamed tour. Settings in `v3/FASTRUN.json` (n 8).
+- Models: `full` = the quality recipe (28k steps, 1.5 M, fbg+dense+prior); `preview` = run 4's 7k-step, 1 M recipe. Both
+  plain and exposure-fair scores are now written, so this settles whether run 4's 26.02 dB was plain or fair.
+- To read: stage minutes (queue, frames, cameras, training, tour), both scores and needles for each model, which model the
+  chooser shipped, Gemini places and their minutes, the tour on phone and laptop sizes.
+

@@ -1,7 +1,7 @@
 {
- "n": 7,
- "source": "kaggle:namma-in-20261116-132659-2f21",
- "kernel": "namma-speed",
+ "n": 8,
+ "source": "dl3dv-video:d961728dc5b54ceb70018b4d433041737a51957ebe9f90747097b777c0879f73",
+ "kernel": "namma-venue",
  "only_if_idle": true,
  "env": {
   "NAMMA_REF": "round3/finale",
@@ -10,13 +10,13 @@
   "NFRAMES": "auto",
   "LONG": "1440",
   "OBJECTS": "1",
-  "FAST_FRAMES": "420",
-  "FAST_STEPS": "28000",
-  "FAST_CAP": "1500000",
-  "FAST_KIND": "fbg+dense+prior",
-  "FAST_SPV": "77"
+  "FAST_FRAMES": "300",
+  "VARIANTS": "[[\"full\", 28000, 1500000, \"fbg+dense+prior\"], [\"preview\", 7000, 1000000, \"fbg+res0.5_0.6+dense\"]]"
  },
- "scene": "the switch room's own video (inbox job 20261116-132659-2f21), the same settings as fast run 1 of 26 Nov",
+ "scene": "the 17-minute whole-house test video of runs 3-5 (DL3DV-ALL-video 10K/d961728d..., non-commercial data, testing only): the floor-scale stand-in for Day 1",
  "how": "change n and push to round3/finale: .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
- "note": "run 7 (12 Dec): the switch room with the quality preset (420 frames, 1.5 M splats, 77 steps per training view, fbg+dense+prior: the 30.02 dB recipe) and the first tour with the real-photo detail layer (make_tour.photos, photo_overlay.js: filmed frames projected onto the room mesh when the visitor stops). Also the first run that ranks models by the plain score. Its tour is a new copy; no earlier tour is touched."
+ "note": "run 8 (12 Dec): Day 1 dress rehearsal at floor scale, from the raw video to a published streamed tour with today's code (camera-stage fixes, Gemini places six at a time, model chosen by the plain score, packed viewer script). Two models side by side on run 4's settings: the quality recipe (28k steps, 1.5 M) and run 4's 7k preview (1 M), so the open question from run 5 (was the preview's 26.02 dB plain or exposure-fair?) is answered with both scores from one run. Its tour is a new copy.",
+ "runner_env": {
+  "TOUR_FORMAT": "lod"
+ }
 }
