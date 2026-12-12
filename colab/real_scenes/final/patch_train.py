@@ -12,7 +12,7 @@ Usage (gsplat examples dir on PYTHONPATH): python patch_train.py <old data dir: 
        <register out dir> <new frames dir> <out dir>
 Env:   PATCH_STEPS (4000), PATCH_HOLD (5: every 5th new frame held out for the check), PATCH_OLD (0: the region learns
        from the clip only; 1: also from old frames that see it), PATCH_HOLE ('' | 'a,b': test only, cut a hole where old frames
-       a..b look, see patch_job.py)
+       a..b look, see patch_job.py), PATCH_LIGHT (1: match the clip's light to the old model's, see 'lighting')
 Out:   <out>/model.ply (whole model, spot replaced), damaged.ply (hole test), patch_report.json, compare.jpg"""
 import json, math, os, sys, time
 import numpy as np, torch, torch.nn.functional as Fn, cv2
@@ -108,6 +108,41 @@ def render(s, c2w, keep_grad=False):
     if keep_grad: info['means2d'].retain_grad()
     return img[0], alpha[0, ..., 0], info
 
+# --- lighting: the clip may be filmed at another time of day (owner, 12 Dec: "the model at night, the fix in the morning").
+# The region must match the OLD model's light, or the fixed spot shows as a patch. Every clip frame also sees the untouched
+# surroundings: there the old model is the target, so one colour map clip -> old light is fitted on those pixels (all clip
+# frames pooled, robust: the worst 25 % dropped twice, against parallax, moved things, people) and applied to every clip frame
+# before training. Per channel: affine 3x4 plus a square term (a camera's tone curve differs by exposure); identity if too
+# little surrounding is visible. It cannot undo light that changes direction (sun patches, shadows): those are measured and
+# reported (light_match), so the operator knows to re-film with the same lights.
+def feats(x): return torch.cat([x, x * x, torch.ones_like(x[:, :1])], 1)           # r g b r2 g2 b2 1
+def surround(c2w, gt):
+    with torch.no_grad():
+        ref, a_f, _ = render(frozen, c2w); _, a_r, _ = render(active0, c2w) if len(active0['means']) else (None, torch.zeros_like(a_f), None)
+    m = (a_f > 0.95) & (a_r < 0.05); return gt.reshape(-1, 3)[m.reshape(-1)], ref.clamp(0, 1).reshape(-1, 3)[m.reshape(-1)], float(m.float().mean())
+CM = None; light = dict(fitted=False)
+if os.environ.get('PATCH_LIGHT', '1') == '1':
+    X, Y, shares = [], [], []
+    for i in range(len(new_names)):
+        gt = load(f'{NEW}/{new_names[i]}').to(dev).float() / 255; x_, y_, sh_ = surround(c2w_new[i], gt); shares.append(sh_)
+        if len(x_): pick = torch.randperm(len(x_), device=dev)[:20000]; X.append(x_[pick]); Y.append(y_[pick])
+    X = torch.cat(X) if X else torch.zeros(0, 3, device=dev); Y = torch.cat(Y) if Y else torch.zeros(0, 3, device=dev)
+    light.update(surround_share=round(float(np.median(shares)), 3), pixels=int(len(X)))
+    if len(X) > 20000:
+        keep = torch.ones(len(X), dtype=torch.bool, device=dev)
+        for _ in range(3):
+            sol = torch.linalg.lstsq(feats(X[keep]), Y[keep]).solution; res = ((feats(X) @ sol).clamp(0, 1) - Y).abs().sum(1)
+            keep = res <= torch.quantile(res[keep], 0.75)
+        CM = sol; fit = (feats(X[keep]) @ CM).clamp(0, 1)
+        p_raw = float(-10 * torch.log10(((X[keep] - Y[keep]) ** 2).mean())); p_fit = float(-10 * torch.log10(((fit - Y[keep]) ** 2).mean()))
+        gain = (feats(torch.full((1, 3), 0.5, device=dev)) @ CM)[0] / 0.5
+        light.update(fitted=True, psnr_raw=round(p_raw, 2), psnr_matched=round(p_fit, 2), mid_grey_gain_rgb=[round(float(g), 3) for g in gain],
+                     too_different=p_fit < 22, note='matched' if p_fit >= 22 else 'the light differs in more than brightness/colour (sun, shadows, lamps): re-film with the same lights for a seamless fix')
+    say('light match:', json.dumps(light))
+def match(gt):                                                                        # clip frame -> the old model's light
+    if CM is None: return gt
+    h_, w_ = gt.shape[:2]; return (feats(gt.reshape(-1, 3)) @ CM).clamp(0, 1).reshape(h_, w_, 3)
+
 try:
     from fused_ssim import fused_ssim
     ssim = lambda a, b: fused_ssim(a.permute(2, 0, 1)[None], b.permute(2, 0, 1)[None], padding='valid')
@@ -127,7 +162,8 @@ acc = torch.zeros(P['means'].shape[0], device=dev); cnt = torch.zeros_like(acc)
 grow_until = int(STEPS * 0.6); new_cap = int(os.environ.get('PATCH_MAX_NEW', 600_000))
 for it in range(STEPS):
     k = np.random.randint(len(trn_new)) if np.random.rand() < 0.5 else np.random.randint(len(views))
-    _, _, c2w, gt = views[k]; gt = gt.to(dev).float() / 255
+    kind_, _, c2w, gt = views[k]; gt = gt.to(dev).float() / 255
+    if kind_ == 'new': gt = match(gt)
     for g in opt.param_groups:                                                     # position rate decays like 3DGS (x0.01 over the run)
         if g['name'] == 'means': g['lr'] = LR['means'] * (0.01 ** (it / max(1, STEPS)))
     img, _, info = render(cat(frozen, P), c2w, keep_grad=True)
@@ -177,7 +213,7 @@ rows, ev = [], []
 with torch.no_grad():
     hole_s = take(s0, torch.from_numpy(inside(m0, hole)).to(dev)) if hole is not None else None
     for i in held:
-        gt = load(f'{NEW}/{new_names[i]}').to(dev).float() / 255; c2w = c2w_new[i]
+        raw = load(f'{NEW}/{new_names[i]}').to(dev).float() / 255; gt = match(raw); c2w = c2w_new[i]
         r = {nm: render(s, c2w)[0].clamp(0, 1) for nm, s in (('before', s0), ('damaged', damaged), ('after', patched))}
         m = (render(hole_s, c2w)[1] > 0.5) if hole_s is not None and len(hole_s['means']) else None
         e = dict(frame=new_names[i])
@@ -185,7 +221,7 @@ with torch.no_grad():
             e[nm] = round(psnr(im, gt), 2); e[nm + '_fair'] = round(psnr(fair(im, gt), gt), 2)
             if m is not None and m.sum() > 100: e[nm + '_spot'] = round(psnr(fair(im, gt), gt, m), 2)
         if m is not None: e['spot_pixels'] = int(m.sum())
-        ev.append(e); rows.append(torch.cat([gt] + [r[k] for k in ('before', 'damaged', 'after') if k in r and (k != 'damaged' or hole is not None)], 1))
+        ev.append(e); rows.append(torch.cat(([raw] if CM is not None else []) + [gt] + [r[k] for k in ('before', 'damaged', 'after') if k in r and (k != 'damaged' or hole is not None)], 1))
     old_ev = []                                                                    # old views of the spot: no worse after the fix
     for i in old_test:
         gt = load(p.image_paths[i]).to(dev).float() / 255
@@ -205,5 +241,5 @@ rep = dict(new_frames=rr['new_frames'], placed=len(new_names), held_out=len(held
            old_views_of_spot=dict(frames=len(old_ev), before_fair=round(float(np.mean([x[0] for x in old_ev])), 2) if old_ev else None,
                                   damaged_fair=round(float(np.mean([x[1] for x in old_ev])), 2) if old_ev and hole is not None else None,
                                   after_fair=round(float(np.mean([x[2] for x in old_ev])), 2) if old_ev else None),
-           used_old_frames=len(old_ok), far_views_unchanged_psnr=same, hole_test=hole is not None, per_frame=ev)
+           light_match=light, used_old_frames=len(old_ok), far_views_unchanged_psnr=same, hole_test=hole is not None, per_frame=ev)
 json.dump(rep, open(f'{OUT}/patch_report.json', 'w'), indent=1); say('PATCH', json.dumps({k: v for k, v in rep.items() if k != 'per_frame'}))

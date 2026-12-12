@@ -88,7 +88,7 @@ def run(g):
     summ = dict(kind='patch', base=os.path.basename(R0), sim=SIM or None, clip_frames=k, placed=rr['localised'], seeds=rr['seeds'],
                 minutes=dict(frames=round((time.time() - T0) / 60 - reg_min - train_min, 1), place=round(reg_min, 1), retrain=round(train_min, 1),
                              total=round((time.time() - T0) / 60, 1)),
-                heldout=rep['heldout'], old_views_of_spot=rep['old_views_of_spot'], region_share=rep['region_share'], far_views_unchanged_psnr=rep['far_views_unchanged_psnr'])
+                heldout=rep['heldout'], old_views_of_spot=rep['old_views_of_spot'], light_match=rep.get('light_match'), region_share=rep['region_share'], far_views_unchanged_psnr=rep['far_views_unchanged_psnr'])
     json.dump(summ, open(f'{O}/patch/patch_summary.json', 'w'), indent=1); json.dump(dict(source=os.environ.get('SOURCE'), patch=summ), open(f'{O}/v3_summary.json', 'w'), indent=1)
     for x in ('patch/patch_summary.json', 'patch/patch_report.json', 'patch/register_report.json', 'patch/compare.jpg'):
         if os.path.exists(f'{O}/{x}'): g['push'](f'{O}/{x}', x)
