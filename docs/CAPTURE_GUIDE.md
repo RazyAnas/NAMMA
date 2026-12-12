@@ -62,3 +62,12 @@ stopping in the frame; walk hallways on the way.
 Upload the video to Kaggle as a new **private** dataset (kaggle.com -> Datasets -> New dataset -> drop the video; any name, e.g.
 `namma-room-2026-10-26`) and tell Claude the name. Claude starts the run (`colab/real_scenes/v3/RUN.json`, source
 `kaggle:anasrazy/<name>`) and sends the tour link after checking it.
+
+## One spot came out badly: re-film only that spot
+If the tour shows one bad corner (blurred, a hole, floating specks, or something moved), you do not film the whole floor again.
+1. Same phone, held the same way (landscape or portrait), same video setting as the first walk.
+2. Start 2-3 m before the spot, where the first walk also passed, so the clip can be placed among the old frames.
+3. Walk slowly past the spot and around it for 20-40 seconds, in two heights (chest, then waist), turning gently. Keep the
+   spot in view the whole time.
+4. Send the clip. The job places it among the old cameras and retrains only that area; the rest of the model does not change,
+   and the places and routes stay where they were. It takes minutes of GPU, not hours.
