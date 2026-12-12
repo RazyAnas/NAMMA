@@ -27,7 +27,7 @@
       // here: each glTF track's curves are sampled by hand and written to the bones (linear; rotations normalised)
       AV.clips = {}; const byName = {};
       (r.animations || []).forEach((an) => { const tr = an.resource; if (!tr || !tr.curves) return;
-        const nm = (tr.name || an.name || '').toLowerCase().includes('walk') ? 'walk' : 'idle';
+        const nl = (tr.name || an.name || '').toLowerCase(), nm = ['run', 'crouch', 'walk', 'idle'].find((k) => nl.includes(k)) || 'idle';
         const ch = []; tr.curves.forEach((cv) => cv.paths.forEach((pt) => { const leaf = pt.entityPath[pt.entityPath.length - 1];
           const ent = byName[leaf] || (byName[leaf] = e.findByName(leaf)); const prop = pt.propertyPath[0];
           if (ent && (prop === 'localRotation' || prop === 'localPosition')) ch.push({ ent, rot: prop === 'localRotation', t: tr.inputs[cv.input].data, v: tr.outputs[cv.output].data }); }));
@@ -43,7 +43,7 @@
       e.findComponents('render').forEach((rc) => rc.meshInstances.forEach((mi) => { const m = mi.material; if (!m || !('emissiveMap' in m)) return;
         m.emissiveMap = m.diffuseMap || null; if (m.emissive && m.emissive.set) m.emissive.set(1, 1, 1); m.emissiveIntensity = 1;
         m.useLighting = false; m.useSkybox = false; m.normalMap = null; if (m.diffuse && m.diffuse.set) m.diffuse.set(0, 0, 0); m.update(); AV.mats.push(m); }));
-      AV.ent = holder; AV.inner = e; AV.state = ''; setHeight(AV.ht); setAnim('idle'); applyTint();
+      AV.ent = holder; AV.inner = e; AV.state = 'idle'; setHeight(AV.ht); applyTint();
       if (!AV.hooked) { AV.hooked = true; a.on('update', tick); a.on('frameend', sampleRoom); }   // after the viewer's own update: it has just placed the camera
       console.info('third-person ready', { clips: Object.keys(AV.clips).join(','), channels: (AV.clips.walk || { ch: [] }).ch.length }); });
   }
@@ -56,40 +56,62 @@
       if (q <= T[0]) j = 0; else if (q >= T[n - 1]) j = n - 2; else { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= q) lo = m; else hi = m; } j = lo; }
       const j1 = Math.min(j + 1, n - 1), u = T[j1] > T[j] ? Math.max(0, Math.min(1, (q - T[j]) / (T[j1] - T[j]))) : 0, o = out[i] || (out[i] = [0, 0, 0, 1]);
       for (let d = 0; d < k; d++) o[d] = h.v[j * k + d] * (1 - u) + h.v[j1 * k + d] * u; }); }
-  const A = [], B = [];
-  function animate(dt) { const cl = AV.clips; if (!cl || !cl[AV.state]) return;
-    AV.ct = (AV.ct || 0) + dt * (AV.speed || 1); AV.pt = (AV.pt || 0) + dt; AV.fade = Math.max(0, (AV.fade || 0) - dt / 0.2);
-    const cur = cl[AV.state]; sample(cur, AV.ct, A);
-    const old = AV.fade > 0 && cl[AV.prev] && cl[AV.prev].ch.length === cur.ch.length ? cl[AV.prev] : null; if (old) sample(old, AV.pt, B);
-    cur.ch.forEach((h, i) => { const a = A[i], w = old ? AV.fade : 0, b = old ? B[i] : a;
-      if (h.rot) { const s = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]) < 0 ? -1 : 1;
-        const x = a[0] * (1 - w) + s * b[0] * w, y = a[1] * (1 - w) + s * b[1] * w, z = a[2] * (1 - w) + s * b[2] * w, W = a[3] * (1 - w) + s * b[3] * w, l = Math.hypot(x, y, z, W) || 1;
-        h.ent.setLocalRotation(x / l, y / l, z / l, W / l); }
-      else h.ent.setLocalPosition(a[0] * (1 - w) + b[0] * w, a[1] * (1 - w) + b[1] * w, a[2] * (1 - w) + b[2] * w); }); }
-  function setAnim(n, speed) { if (!AV.clips || !AV.clips[n]) return;
-    if (AV.state !== n) { AV.prev = AV.state; AV.pt = AV.ct || 0; AV.state = n; AV.ct = 0; AV.fade = AV.prev ? 1 : 0; }
-    AV.speed = speed || 1; }
+  // blend of the clips by weight (idle, walk, run, crouch), each with its own clock; weights ease toward the targets in 0.15 s
+  const P = {}; AV.w = { idle: 1 }; AV.tc = {};
+  function animate(dt, target, rate) { const cl = AV.clips; if (!cl) return;
+    Object.keys(cl).forEach((k) => { const w0 = AV.w[k] || 0, w1 = target[k] || 0; AV.w[k] = w0 + (w1 - w0) * Math.min(1, dt / 0.15);
+      AV.tc[k] = (AV.tc[k] || 0) + dt * ((rate && rate[k]) || 1); });
+    const ks = Object.keys(cl).filter((k) => AV.w[k] > 0.01), tot = ks.reduce((a, k) => a + AV.w[k], 0) || 1; if (!ks.length) return;
+    ks.forEach((k) => sample(cl[k], AV.tc[k], P[k] || (P[k] = [])));
+    const ch0 = cl[ks[0]].ch;
+    ch0.forEach((h, i) => { const r = [0, 0, 0, 0], ref = P[ks[0]][i];
+      ks.forEach((k) => { const v = P[k][i], w = AV.w[k] / tot; if (!v) return;
+        const sg = h.rot && (ref[0] * v[0] + ref[1] * v[1] + ref[2] * v[2] + ref[3] * v[3]) < 0 ? -1 : 1;
+        for (let d = 0; d < (h.rot ? 4 : 3); d++) r[d] += sg * v[d] * w; });
+      if (h.rot) { const l = Math.hypot(r[0], r[1], r[2], r[3]) || 1; h.ent.setLocalRotation(r[0] / l, r[1] / l, r[2] / l, r[3] / l); }
+      else h.ent.setLocalPosition(r[0], r[1], r[2]); }); }
+  function setAnim() {}
+
+  // crouch (C, or the crouch button on touch screens): the walker's own capsule and eye get lower, so you fit under things;
+  // standing up waits until there is head room (a ray up from the floor)
+  AV.crouch = false; let stand = null;
+  function setCrouch(on) { const w = window.nammaWalk; if (!w) return;
+    if (on && !AV.crouch) { stand = { eye: w.eyeHeight, cap: w.capsuleHeight }; w.eyeHeight = Math.max(0.6, stand.eye * 0.6); w.capsuleHeight = Math.max(0.9, stand.cap * 0.62); AV.crouch = true; }
+    else if (!on && AV.crouch && stand) { const p = w._position, fl = p && p.y - w.eyeHeight - w.hoverHeight, up = p && ray(p.x, fl + 0.3, p.z, 0, 1, 0, 2);
+      if (up && up.y - fl < stand.cap + 0.05) { if (typeof toast === 'function') toast('No room to stand up here.', false, 1800); return; }
+      w.eyeHeight = stand.eye; w.capsuleHeight = stand.cap; AV.crouch = false; }
+    const b = document.getElementById('nm-crouch'); if (b) b.classList.toggle('nm-on', AV.crouch); }
+  window.addEventListener('keydown', (e) => { if (e.code !== 'KeyC' || e.repeat || !(AV.on && AV.ent && walkMode())) return;
+    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; setCrouch(!AV.crouch); });
 
   // every frame, inside the engine's update, right after the viewer has put the camera at the walker's eye
   let last = null, moveT = 0;
   function tick(dt) {
     const a = app(), cam = a && a.root.findComponents('camera')[0]; if (!AV.ent || !cam) return;
     const show = AV.on && walkMode(); AV.ent.enabled = show;
-    if (!show) { AV.eye = null; last = null; return; }
+    if (!show) { AV.eye = null; last = null; if (AV.crouch) setCrouch(false); crouchBtn(false); return; }
+    crouchBtn(true);
     const ce = cam.entity, p = ce.getPosition(), f = ce.forward, ex = p.x, ey = p.y, ez = p.z;
     const fl = Math.hypot(f.x, f.z) || 1; AV.eye = { x: ex, y: ey, z: ez, fx: f.x / fl, fz: f.z / fl };
-    const w = window.nammaWalk, hit = ray(ex, ey, ez, 0, -1, 0, 3.5);
-    const fy = hit ? hit.y : ey - ((w && w.eyeHeight) || 1.2) - ((w && w.hoverHeight) || 0.2);
+    const w = window.nammaWalk, air = !!(w && w._grounded === false), hit = air ? null : ray(ex, ey, ez, 0, -1, 0, 3.5);
+    // feet: the floor under you; in the air, the same distance below the eye as on the last floor (so a jump lifts the person)
+    if (hit && ey - hit.y < 3) AV.off = ey - hit.y; const fy = ey - (AV.off || ((w && w.eyeHeight) || 1.3) + ((w && w.hoverHeight) || 0.2));
     // facing: the way it walks (GTA: the person turns to the direction of travel, the camera stays where you put it)
     let sp = 0; if (last && dt > 0) { const vx = ex - last[0], vz = ez - last[1]; sp = Math.hypot(vx, vz) / dt;
       if (sp > 0.2) { const want = Math.atan2(vx, vz) * 180 / Math.PI, d = ((want - AV.yaw + 540) % 360) - 180; AV.yaw += d * Math.min(1, dt * 10); } }
     last = [ex, ez];
     AV.ent.setPosition(ex, fy, ez); AV.ent.setEulerAngles(0, AV.yaw, 0);
-    if (sp > 0.25) moveT = 0.2; else moveT -= dt;
-    if (moveT > 0) setAnim('walk', Math.max(0.6, Math.min(1.9, sp / 1.3))); else setAnim('idle', 1);
-    animate(dt);
+    if (sp > 0.25) moveT = 0.15; else moveT -= dt;
+    if (AV.wasAir && !air) AV.land = 0.3; AV.wasAir = air; AV.land = Math.max(0, (AV.land || 0) - dt);
+    const moving = moveT > 0, run = moving && sp > 3.4, tw = {}, rate = { walk: Math.max(0.6, Math.min(1.8, sp / 1.4)), run: Math.max(0.7, Math.min(1.5, sp / 4.2)) };
+    if (air) { tw.crouch = 0.45; tw.idle = 0.55; rate.crouch = 0; }                             // airborne: knees tucked
+    else if (AV.crouch) { if (moving) { tw.walk = 0.35; tw.crouch = 0.65; rate.walk *= 0.7; } else tw.crouch = 1; }
+    else if (run) tw.run = 1; else if (moving) tw.walk = 1; else tw.idle = 1;
+    if (AV.land > 0 && !air) { tw.crouch = (tw.crouch || 0) + 0.5 * AV.land / 0.3; }          // landing: a short dip
+    AV.state = air ? 'air' : AV.crouch ? 'crouch' : run ? 'run' : moving ? 'walk' : 'idle';
+    animate(dt, tw, rate);
     // camera: behind the person on the line you look along, from a point a little above the head; pulled in by walls
-    const px = ex, py = fy + AV.ht + 0.12, pz = ez, want = AV.dist;
+    const px = ex, py = fy + AV.ht * (AV.crouch ? 0.72 : 1) + 0.12, pz = ez, want = AV.dist;
     const back = ray(px, py, pz, -f.x, -f.y, -f.z, want + 0.4), room = back ? Math.max(0.3, Math.hypot(back.x - px, back.y - py, back.z - pz) - 0.3) : want;
     const tgt = Math.min(want, room); AV.camD = tgt < AV.camD ? tgt : AV.camD + (tgt - AV.camD) * Math.min(1, dt * 4);
     const cy = Math.max(fy + 0.25, py - f.y * AV.camD);
@@ -127,6 +149,15 @@
   }
   function applyTint() { (AV.mats || []).forEach((m) => { if (m.emissive && m.emissive.set) { m.emissive.set(AV.tint[0], AV.tint[1], AV.tint[2]); m.update(); } }); }
 
+  // touch screens: a crouch button above the jump button while the view is third person
+  const touch = matchMedia('(pointer: coarse)').matches;
+  function crouchBtn(show) { if (!touch) return; let b = document.getElementById('nm-crouch');
+    if (!b && show) { b = document.createElement('button'); b.id = 'nm-crouch'; b.type = 'button'; b.title = 'Crouch'; b.setAttribute('aria-label', 'Crouch');
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="2"/><path d="M12 8v5l-4 3v4M12 13l4 2 1 5"/></svg>';
+      b.style.cssText = 'position:fixed;right:16px;bottom:262px;width:56px;height:56px;border-radius:50%;border:0;background:rgba(40,40,40,.72);color:#fff;z-index:30;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)';
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); setCrouch(!AV.crouch); }); document.body.appendChild(b); }
+    if (b) { b.style.display = show ? 'flex' : 'none'; b.style.background = AV.crouch ? '#e8a96b' : 'rgba(40,40,40,.72)'; } }
+
   // wheel: camera distance, while the view is third person
   window.addEventListener('wheel', (e) => { if (!(AV.on && AV.ent && walkMode()) || e.target.tagName !== 'CANVAS') return;
     AV.dist = Math.max(1.2, Math.min(6, AV.dist * Math.exp(e.deltaY * 0.0012))); try { localStorage.setItem('nammaAvD', AV.dist.toFixed(2)); } catch (x) {}
@@ -145,7 +176,7 @@
   AV.set = (on) => { AV.on = !!on; AV.fit = !!on; sync(); const v = window.viewer;
     if (on && v && v.state && v.state.cameraMode !== 'walk') { try { v.state.cameraMode = 'walk'; } catch (e) {} }
     const a = app(); if (a) a.renderNextFrame = true; };
-  AV.setHeight = (h) => { setHeight(h); syncVals(); };
+  AV.setHeight = (h) => { setHeight(h); syncVals(); }; AV.setCrouch = setCrouch;
   const row = () => { const sp = document.querySelector('.sse-settingsPanel'); if (!sp) return setTimeout(row, 500); if (document.getElementById('nm-avgrp')) return;
     const g = document.createElement('div'); g.className = 'sse-settingsGroup'; g.id = 'nm-avgrp';
     const slider = (id, lab, mn, mx, st) => '<div class="sse-settingsRow nm-avs" style="flex-direction:column;align-items:stretch;gap:4px">'

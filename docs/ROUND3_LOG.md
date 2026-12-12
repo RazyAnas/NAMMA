@@ -1036,3 +1036,18 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - Checked on the local switch-room copy: 54-60 fps on, looking 120 degrees around leaves the person in place (0 m), W walks it
   2.95 m with the walk clip, height slider 1.71 -> 1.49 m, switching off returns to first person; laptop and phone size
   screenshots; 21 browser and 176 pipeline tests pass. Not checked: a real phone, touch-drag orbit on a phone, stairs.
+- Published as a new copy (`tour_tp`); live check passed (no failures or warnings).
+
+### 12 Dec: third-person person runs, jumps and crouches (owner: "jump, crouch, run, physics and collision aware, from open source")
+- Physics and collision are the viewer's own walker (gravity, a 1.5 m capsule against the room's collision mesh, Space jump,
+  Shift run); the person is drawn where it is. New clips from Rocketbox (MIT): `m_run_neutral_01` (travel removed) and
+  `m_crouch_idle`, baked onto the character like idle and walk (avatar.glb 1.16 MB, 4 clips). Rocketbox has no jump clip:
+  in the air the person holds the crouch pose at 45 % (knees tucked) and dips for 0.3 s on landing.
+- Clips now blend by weight (each with its own clock, 0.15 s easing): idle, walk (speed / 1.4 m/s), run above 3.4 m/s
+  (speed / 4.2 m/s), crouch, crouch-walk (65 % crouch + 35 % walk). In the air the feet follow the eye (the same offset as on
+  the last floor), so the jump lifts the person.
+- Crouch: C (touch screens: a round button above the jump button). The walker's eye 1.2 -> 0.72 m and capsule 1.5 -> 0.93 m,
+  so you fit under low things; standing up waits for head room (a ray up), else "No room to stand up here."
+- Checked on the local copy: jump rose 0.78 m and landed back to 0.00, state 'air' seen; crouch and stand restored the eye
+  and capsule; Shift+W ran (state 'run'); running into the back wall stopped at the same point in first and third person
+  (collision holds); crouch at phone size with its button. Not checked: a real phone, stairs.
