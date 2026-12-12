@@ -1162,3 +1162,21 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   within minutes. The stuck queued versions (no output) were deleted first.
 - Not yet proven: a whole run end to end with fetched inputs (both running now).
 - Day 1 rule stays: push the venue run to both accounts as soon as the video is in.
+
+### 12 Dec, 17:00 UTC: run 10 (fix one spot from a re-filmed clip): works end to end, does not yet prove "only the spot"
+- First full run with inputs fetched by the job (no queue: RUNNING within minutes). Total 17.2 min on Kaggle
+  (frames 4.7, placing the clip 5.5, retraining 7.1), 27 min with the tour. Tour published as a new copy (checked:
+  loads, places and labels in place, panels sharp; 81.6 MB, not streamed, about 35 s to load on a laptop).
+- Placing: 90 of 90 clip frames placed among the old cameras, none moved. Light match fitted (27.5 -> 40.3 dB).
+- The hole (2.1 % of splats cut where the middle of the walk looks) is healed for the clip's own held-out frames:
+  at the spot 33.87 before -> 21.68 with the hole -> 35.18 after (dB); whole frames 31.30 -> 30.34 -> 33.54.
+- NOT proven, two problems:
+  1. The clip was 78 s of the 69 s walk's video, so the "region" it covers was 94 % of the room: almost everything was
+     retrained, and views far from the spot changed (23–24 dB against the old model, where unchanged would be 40+).
+  2. The OLD camera views of the spot got worse: 29.76 before -> 28.55 with the hole -> 25.86 after. Training used only
+     the clip's frames (PATCH_OLD=0), so the spot now fits the clip's viewpoints and looks worse from the old walk.
+- Next (run 11, if approved): a short clip (10–20 s) around one marked spot (PATCH_SPOT), the region limited to that
+  spot, and the old frames that see the region kept in training. Pass: old views of the spot back to >= before, far
+  views unchanged (>= 40 dB), the spot healed.
+- Pitch: until run 11 passes, lead with USP 2 (a guide, not a map); one-spot repair is "built, first test heals the
+  hole, being tuned".
