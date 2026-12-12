@@ -1,22 +1,14 @@
 {
- "n": 8,
- "source": "dl3dv-video:d961728dc5b54ceb70018b4d433041737a51957ebe9f90747097b777c0879f73",
- "kernel": "namma-venue",
+ "n": 9,
+ "source": "reuse:namma-speed",
+ "kernel": "namma-perfgs",
  "only_if_idle": true,
  "env": {
   "NAMMA_REF": "round3/finale",
-  "FAST": "1",
-  "FAST_DEPS": "1",
-  "NFRAMES": "auto",
-  "LONG": "1440",
-  "OBJECTS": "1",
-  "FAST_FRAMES": "300",
-  "VARIANTS": "[[\"full\", 28000, 1500000, \"fbg+dense+prior\"], [\"preview\", 7000, 1000000, \"fbg+res0.5_0.6+dense\"]]"
+  "PERFGS": "quality,quality+",
+  "PERFGS_ONLY": "1"
  },
- "scene": "the 17-minute whole-house test video of runs 3-5 (DL3DV-ALL-video 10K/d961728d..., non-commercial data, testing only): the floor-scale stand-in for Day 1",
+ "scene": "the switch room, run 7's frames and camera model (reuse:namma-speed); our baseline there: 26.95 dB plain / 30.09 exposure-fair, 1.5 M splats, about 95 min training",
  "how": "change n and push to round3/finale: .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
- "note": "run 8 (12 Dec): Day 1 dress rehearsal at floor scale, from the raw video to a published streamed tour with today's code (camera-stage fixes, Gemini places six at a time, model chosen by the plain score, packed viewer script). Two models side by side on run 4's settings: the quality recipe (28k steps, 1.5 M) and run 4's 7k preview (1 M), so the open question from run 5 (was the preview's 26.02 dB plain or exposure-fair?) is answered with both scores from one run. Its tour is a new copy.",
- "runner_env": {
-  "TOUR_FORMAT": "lod"
- }
+ "note": "run 9 (12 Dec): EA SEED's PERF-GS (BSD-3, Vulkan through slangpy) on Kaggle's T4, owner's request. First question: does Kaggle expose NVIDIA Vulkan at all. If it does, its Quality and Quality+ presets train on the same frames, every 8th held out; the report gives minutes, held-out dB, splats and size. No tour."
 }
