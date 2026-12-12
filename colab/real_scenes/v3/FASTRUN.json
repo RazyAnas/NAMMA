@@ -2,7 +2,7 @@
  "n": 10,
  "source": "patch:namma-speed",
  "clip": "kaggle:namma-in-20261116-132659-2f21",
- "kernel": "namma-patch",
+ "kernel": "namma-patch2",
  "only_if_idle": true,
  "env": {
   "NAMMA_REF": "round3/finale",
@@ -12,5 +12,5 @@
  },
  "scene": "the switch room: run 7's model, frames and cameras (namma-speed output); the 'clip' is the stretch of its own video around the middle of the walk",
  "how": "change n and push to round3/finale: .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
- "note": "run 10 (12 Dec): first test of 'fix one spot from a re-filmed clip' (final/patch_job.py, patch_register.py, patch_train.py; method after CL-Splats, ICCV 2025). A hole is cut where the middle of the old walk looks; the clip's frames are placed among the OLD cameras (none moves), only the region they cover is retrained from the clip alone, everything else is the old model untouched. Report: held-out clip frames and the old held-out views of the spot, before / with the hole / after, and far views unchanged. Its tour is a new copy; no earlier tour is touched. | 12 Dec, restart: the earlier push sat queued for hours; inputs are now fetched by the job itself (nothing attached), which on both accounts starts at once. (second restart: the links are now passed in the script, not the environment)"
+ "note": "run 10 (12 Dec): first test of 'fix one spot from a re-filmed clip' (final/patch_job.py, patch_register.py, patch_train.py; method after CL-Splats, ICCV 2025). A hole is cut where the middle of the old walk looks; the clip's frames are placed among the OLD cameras (none moves), only the region they cover is retrained from the clip alone, everything else is the old model untouched. Report: held-out clip frames and the old held-out views of the spot, before / with the hole / after, and far views unchanged. Its tour is a new copy; no earlier tour is touched. | 12 Dec, restart: the earlier push sat queued for hours; inputs are now fetched by the job itself (nothing attached), which on both accounts starts at once. (second restart: the links are now passed in the script, not the environment) (third start under a new job name, namma-patch2)"
 }
