@@ -302,6 +302,15 @@ if tok:
         if os.environ.get('GITHUB_STEP_SUMMARY'):
             open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write(f'Results: https://huggingface.co/datasets/{repo}/tree/main/{RUN}\n')
     except Exception as e: say('HF upload failed:', str(e)[:300])
+if cfg.get('env', {}).get('PERFGS'):                                                 # PERF-GS test (12 Dec): a report, no tour
+    _pf = f'{OUT}/perfgs/report.json'
+    if os.path.exists(_pf):
+        _r = json.load(open(_pf)); _v = _r.get('vulkan') or {}
+        say('PERF-GS report:', json.dumps({k: v for k, v in _r.items() if k not in ('vulkan', 'runs', 'install')}))
+        say('PERF-GS vulkan:', json.dumps({k: v for k, v in _v.items() if k != 'vulkaninfo'}), '\n', (_v.get('vulkaninfo') or '')[-1500:])
+        for _k, _x in (_r.get('runs') or {}).items(): say('PERF-GS run', _k, json.dumps({a_: b_ for a_, b_ in _x.items() if a_ != 'log_tail'}), '\n', _x.get('log_tail', '')[-1200:])
+    if ok and not os.path.exists(_pf): ok, s = False, 'complete, but no perfgs/report.json'
+    sys.exit(0 if ok else f'the GPU job ended with: {s[-200:]}')
 if cfg.get('env', {}).get('PREP_ONLY') == '1':                                       # whole-house pre-check: no model expected
     if ok and not os.path.exists(f'{OUT}/precheck.json'): ok, s = False, 'complete, but no precheck.json'
 elif cfg.get('env', {}).get('SPEED') == '1':                                         # speed check: a report, no deliverable model

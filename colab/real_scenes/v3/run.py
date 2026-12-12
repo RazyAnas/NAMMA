@@ -344,6 +344,10 @@ if any(len(v) > 3 and 'geo' in v[3] for v in VARIANTS):                         
 import torch
 NGPU = torch.cuda.device_count(); say('GPUs:', NGPU)
 
+if os.environ.get('PERFGS'):                     # 12 Dec: EA's PERF-GS on the same frames and cameras (final/perfgs_run.py)
+    import perfgs_run; _pr = perfgs_run.run(D, O, W, say, push)
+    if os.environ.get('PERFGS_ONLY', '1') == '1': say('PERF-GS test done:', _pr.get('result')); raise SystemExit(0)
+
 if PREP_ONLY:                                    # plan of 30 Oct: prove a whole-house run fits before any splat training (final/precheck.py)
     tim = dict(frames=n, frames_planned=NFRAMES, video_frames=VTOT, frames_min=frames_min, sfm_min=sfm_min,
                hours_before_precheck=round((time.time() - T0) / 3600, 3))
