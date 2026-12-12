@@ -1115,3 +1115,9 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
 - Still missing for a one-tap flow: sending the clip from the tour or the phone straight into a fix job. Today the clip goes
   through a run started here.
 - Also fixed: the website's quality preset lacked FAST_SPV (steps per frame, 11 Dec), its test failed.
+
+### 12 Dec: the second Kaggle account works; the 4K test restarted there
+- kaggle-check.yml on the second account (KAGGLE_TOKEN_BACKUP): its namma-4k was still "queued" after 17 h; a 1-minute GPU job
+  pushed over it ran and completed in 30 s. So the account has GPU; the first push was stuck on Kaggle's side (cause unknown).
+- The 4K test restarted there (BIGRUN.json n=2, GitHub run 48963658507), in parallel with run 9 / run 10 on the first account.
+- Run 10 stays on the first account: it attaches run 7's output, which is a private kernel of that account.
