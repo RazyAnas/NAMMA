@@ -40,7 +40,7 @@ jobs:
       - name: Tests of the fast recipe (with PyTorch, which the laptop does not have)
         run: |
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pytest -q --confcutdir=tests/v3 tests/v3/test_fast.py -p no:cacheprovider
+          python -m pytest -q --confcutdir=tests/v3 tests/v3/test_fast.py tests/v3/test_patch.py -p no:cacheprovider
       - name: Kaggle job (push -> wait -> outputs)
         id: go
         run: python colab/real_scenes/v3/gh_run.py

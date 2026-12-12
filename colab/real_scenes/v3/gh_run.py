@@ -154,6 +154,13 @@ else:
         info['sample_input'] = rel
     elif src.startswith('reuse:'):                                                            # an earlier run's frames + camera model
         datasets, env['REUSE'] = [], '1'; info['reuse'] = src[6:]                                # (its Kaggle output; own account)
+    elif src.startswith('patch:'):                                                            # fix one spot (final/patch_job.py, 12 Dec): the
+        clip = cfg.get('clip', '')                                                            # earlier run's output + the re-filmed clip
+        assert clip.startswith('kaggle:'), 'patch: name the re-filmed clip as "clip": "kaggle:<dataset>" (a video on this Kaggle account)'
+        ds_ = clip[7:] if '/' in clip[7:] else f'{KU}/{clip[7:]}'
+        rc, st = kg('datasets', 'status', ds_, check=False)
+        if rc or 'ready' not in st.lower(): sys.exit(f'clip dataset {ds_} is not ready on this Kaggle account: nothing started')
+        datasets = [ds_]; env.update(PATCH='1', SOURCE=f'kaggle:{ds_.split("/")[-1]}'); env.setdefault('FAST', '1'); info['patch_base'] = src[6:]
     elif src.startswith('kaggle:'):
         ds_ = src[7:] if '/' in src[7:] else f'{KU}/{src[7:]}'                                  # no owner named: the token's own account
         rc, st = kg('datasets', 'status', ds_, check=False)                                     # (e.g. an inbox job's video, namma-in-<job>)
@@ -190,8 +197,8 @@ else:
         os.makedirs('kern', exist_ok=True)
         meta = json.load(open(f'{V}/kernel-metadata.json')); meta.update(id=KID, title=KID.split('/')[1], dataset_sources=datasets)
         meta['kernel_sources'] = [k for k in meta.get('kernel_sources', []) if k.startswith(KU + '/')]   # another account's build cache: not usable
-        if src.startswith('reuse:'):
-            assert f'{KU}/{src[6:]}' != KID, 'reuse: the job must not overwrite the run it reuses (use another kernel name)'
+        if src.startswith(('reuse:', 'patch:')):
+            assert f'{KU}/{src[6:]}' != KID, 'reuse/patch: the job must not overwrite the run it starts from (use another kernel name)'
             meta['kernel_sources'].append(f'{KU}/{src[6:]}')
         json.dump(meta, open('kern/kernel-metadata.json', 'w'))
         code = open(f'{V}/run.py').read(); first = 'import glob, json, os, shutil, subprocess, sys, time\n'; assert first in code
@@ -271,7 +278,7 @@ def tour_step():
 
 stage('publishing')
 tok = os.environ.get('HF_TOKEN'); api = repo = None
-skip = lambda: [f'{n}/model.ply' for n in os.listdir(OUT) if n not in ('full', 'prior')] + ['images/*', 'sfm_work/*', 'tour/*']
+skip = lambda: [f'{n}/model.ply' for n in os.listdir(OUT) if n not in ('full', 'prior', 'damaged')] + ['images/*', 'sfm_work/*', 'tour/*']
 if tok:                                       # the trained model goes to HF FIRST: a slow or failed tour build can never lose it
     try:
         from huggingface_hub import HfApi

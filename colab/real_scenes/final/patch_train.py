@@ -1,0 +1,204 @@
+"""Retrain ONE spot of a finished splat model from a short re-filmed clip; every splat outside the spot stays exactly as it was
+(12 Dec, owner: "if a spot is bad, re-film just that spot, without retraining the whole model"). The method is CL-Splats'
+(ICCV 2025, github.com/jan-ackermann/cl-splats, MIT): find the region the new frames cover, optimise only the splats inside it
+(gradients of all others never exist here: they are plain tensors, not parameters), grow and prune only inside it, so the
+result is the old model with that region replaced: no seams to blend, no other view changes.
+
+Inputs come from patch_register.py (new frames' poses in the OLD COLMAP world, seed points). The trained model lives in
+gsplat's normalised world, which gsplat recomputes from ALL cameras: it is rebuilt here from the OLD model only (Parser of the
+old data) and forced on the new cameras, so old splats, the tour plan and every place stay where they are.
+
+Usage (gsplat examples dir on PYTHONPATH): python patch_train.py <old data dir: images/ + sparse/0> <old model.ply>
+       <register out dir> <new frames dir> <out dir>
+Env:   PATCH_STEPS (4000), PATCH_HOLD (5: every 5th new frame held out for the check), PATCH_OLD (0: the region learns
+       from the clip only; 1: also from old frames that see it), PATCH_HOLE ('' | 'a,b': test only, cut a hole where old frames
+       a..b look, see patch_job.py)
+Out:   <out>/model.ply (whole model, spot replaced), damaged.ply (hole test), patch_report.json, compare.jpg"""
+import json, math, os, sys, time
+import numpy as np, torch, torch.nn.functional as Fn, cv2
+from PIL import Image
+from datasets.colmap import Parser
+from datasets.normalize import transform_cameras, transform_points
+from gsplat.rendering import rasterization
+
+DATA, PLY, REG, NEW, OUT = sys.argv[1:6]; os.makedirs(OUT, exist_ok=True); T0 = time.time(); dev = 'cuda'
+STEPS, HOLD = int(os.environ.get('PATCH_STEPS', 4000)), int(os.environ.get('PATCH_HOLD', 5))
+say = lambda *a: print(f'[patch {time.time() - T0:5.0f}s]', *a, flush=True)
+torch.manual_seed(0); np.random.seed(0)
+
+
+from patch_ply import read_ply, write_ply
+cat = lambda a, b: {k: torch.cat([a[k], b[k]], 0) for k in a}
+take = lambda s, m: {k: v[m] for k, v in s.items()}
+
+# --- cameras: old ones as gsplat trained them, new ones forced into the same world
+p = Parser(DATA, factor=1, normalize=True, test_every=8); T = p.transform; cid = p.camera_ids[0]
+Kmat = p.Ks_dict[cid].copy(); W, H = p.imsize_dict[cid]; SC = float(p.scene_scale) * 1.1
+reg = json.load(open(f'{REG}/patch_cams.json')); rr = json.load(open(f'{REG}/register_report.json'))
+new_names = sorted(reg['frames']); c2w_new = transform_cameras(T, np.stack([np.linalg.inv(np.array(reg['frames'][n]['cam_from_world'])) for n in new_names]))
+def load(path):
+    im = np.asarray(Image.open(path).convert('RGB'))
+    if len(p.params_dict[cid]) > 0:                                                         # undistort exactly like gsplat's Dataset
+        im = cv2.remap(im, p.mapx_dict[cid], p.mapy_dict[cid], cv2.INTER_LINEAR); x, y, w, h = p.roi_undist_dict[cid]; im = im[y:y + h, x:x + w]
+    return torch.from_numpy(im.copy())
+held = [i for i in range(len(new_names)) if HOLD and i % HOLD == HOLD // 2]; trn_new = [i for i in range(len(new_names)) if i not in held]
+seeds = np.load(f'{REG}/seeds.npz'); sxyz = transform_points(T, seeds['xyz'].astype(np.float64)).astype(np.float32); srgb = seeds['rgb']
+say(f'old model frames {len(p.image_names)}, new frames placed {len(new_names)} ({len(trn_new)} train, {len(held)} held out), seeds {len(sxyz)}, scene scale {SC:.2f}')
+
+s0 = read_ply(PLY, dev); N0 = s0['means'].shape[0]; shd = int(round(math.sqrt(s0['shN'].shape[1] + 1))) - 1
+say(f'old model: {N0} splats, SH degree {shd}')
+m0 = s0['means'].cpu().numpy()
+
+def box_of(pts, lo=3, hi=97, grow=0.1):
+    a, b = np.percentile(pts, lo, 0), np.percentile(pts, hi, 0); pad = (b - a) * grow + 0.02 * SC; return a - pad, b + pad
+inside = lambda x, bx: np.all((x >= bx[0]) & (x <= bx[1]), 1)
+
+# --- test only: cut a hole where old frames a..b look (the "bad spot"), chosen from the OLD walk, not from the clip
+hole = None; damaged = s0
+if os.environ.get('PATCH_HOLE'):
+    a, b = map(int, os.environ['PATCH_HOLE'].split(',')); nm = p.image_names[(a + b) // 2]
+    pts = p.points[p.point_indices[nm]]; c = np.median(pts, 0); half = np.percentile(np.abs(pts - c), 50, 0) * 1.3
+    hole = (c - half, c + half); cut = inside(m0, hole)
+    damaged = take(s0, torch.from_numpy(~cut).to(dev)); write_ply(damaged, f'{OUT}/damaged.ply')
+    say(f'hole test: {int(cut.sum())} splats removed ({cut.mean() * 100:.1f} %) in a {np.round(2 * half, 2).tolist()} box where frame {nm} looks')
+
+# --- the region the clip covers: its seed points and its camera centres
+assert len(sxyz) >= 30, f'only {len(sxyz)} new 3D points: the clip has too little parallax or overlap to place a fix'
+keep = inside(sxyz, box_of(sxyz, 2, 98, 0.0)); sxyz, srgb = sxyz[keep], srgb[keep]
+region = box_of(np.concatenate([sxyz, c2w_new[:, :3, 3]]), 3, 97, 0.1)
+mb = damaged['means'].cpu().numpy(); act = inside(mb, region)
+frozen = take(damaged, torch.from_numpy(~act).to(dev)); active0 = take(damaged, torch.from_numpy(act).to(dev))
+say(f'region {np.round(region[1] - region[0], 2).tolist()} (scene units): {int(act.sum())} old splats retrained ({act.mean() * 100:.1f} %), {int((~act).sum())} frozen')
+if hole is not None: say('hole box inside the region:', bool(np.all(hole[0] >= region[0]) and np.all(hole[1] <= region[1])))
+
+# seeds -> new splats (3DGS init: scale = mean distance to the 3 nearest seeds)
+xs = torch.tensor(sxyz, device=dev); d = torch.cdist(xs, xs); d.fill_diagonal_(1e9); nn_ = d.topk(3, largest=False).values.mean(1).clamp(1e-4, 0.05 * SC); del d
+C0 = 0.28209479177387814
+seed = dict(means=xs, sh0=((torch.tensor(srgb, device=dev).float() / 255 - 0.5) / C0)[:, None, :], shN=torch.zeros(len(xs), active0['shN'].shape[1], 3, device=dev),
+            opacities=torch.logit(torch.full((len(xs),), 0.1, device=dev)), scales=torch.log(nn_)[:, None].repeat(1, 3),
+            quats=torch.tensor([[1., 0, 0, 0]], device=dev).repeat(len(xs), 1))
+active = cat(active0, seed)
+
+# --- training views: the new frames + old frames that look at the region (closest first, at most 3x the new ones)
+ctr = (region[0] + region[1]) / 2; rad = np.linalg.norm(region[1] - region[0]) / 2
+def sees(c2w):
+    w2c = np.linalg.inv(c2w); xc = w2c[:3, :3] @ ctr + w2c[:3, 3]
+    if xc[2] <= 0.05: return False
+    u = Kmat @ xc; u = u[:2] / u[2]; return -0.1 * W < u[0] < 1.1 * W and -0.1 * H < u[1] < 1.1 * H
+dn = np.median(np.linalg.norm(c2w_new[:, :3, 3] - ctr, axis=1))
+old_ok = [i for i in range(len(p.image_names)) if sees(p.camtoworlds[i]) and np.linalg.norm(p.camtoworlds[i][:3, 3] - ctr) < max(2.5 * dn, rad * 2)]
+near = sorted(old_ok, key=lambda i: np.linalg.norm(p.camtoworlds[i][:3, 3] - ctr))
+old_test = [i for i in near if i % 8 == 0][:12]                                    # never trained on, by the old model either
+# PATCH_OLD=0 (default): the region learns from the clip only, like CL-Splats (the old frames there are the bad ones, or show
+# what has changed); 1: also old frames that look at it (closest first, at most 3x the clip's, never the held-out ones)
+old_ok = [i for i in near if i % 8][:3 * len(trn_new)] if os.environ.get('PATCH_OLD', '0') == '1' else []
+views = [('new', i, c2w_new[i], load(f'{NEW}/{new_names[i]}')) for i in trn_new] + [('old', i, p.camtoworlds[i], load(p.image_paths[i])) for i in old_ok]
+say(f'training views: {len(trn_new)} new + {len(old_ok)} old that see the region')
+
+Kt = torch.tensor(Kmat, dtype=torch.float32, device=dev)[None]
+def render(s, c2w, keep_grad=False):
+    vm = torch.tensor(np.linalg.inv(c2w), dtype=torch.float32, device=dev)[None]
+    img, alpha, info = rasterization(s['means'], Fn.normalize(s['quats'], dim=-1), torch.exp(s['scales']), torch.sigmoid(s['opacities']),
+                                     torch.cat([s['sh0'], s['shN']], 1), vm, Kt, W, H, sh_degree=shd, packed=False)
+    if keep_grad: info['means2d'].retain_grad()
+    return img[0], alpha[0, ..., 0], info
+
+try:
+    from fused_ssim import fused_ssim
+    ssim = lambda a, b: fused_ssim(a.permute(2, 0, 1)[None], b.permute(2, 0, 1)[None], padding='valid')
+except Exception:
+    def ssim(a, b, C1=0.01 ** 2, C2=0.03 ** 2):
+        a, b = a.permute(2, 0, 1)[None], b.permute(2, 0, 1)[None]; f = lambda x: Fn.avg_pool2d(x, 11, 1, 5)
+        mu_a, mu_b = f(a), f(b); sa, sb, sab = f(a * a) - mu_a ** 2, f(b * b) - mu_b ** 2, f(a * b) - mu_a * mu_b
+        return (((2 * mu_a * mu_b + C1) * (2 * sab + C2)) / ((mu_a ** 2 + mu_b ** 2 + C1) * (sa + sb + C2))).mean()
+
+LR = dict(means=1.6e-4 * SC, scales=5e-3, quats=1e-3, opacities=5e-2, sh0=2.5e-3, shN=2.5e-3 / 20)
+aff = torch.nn.Parameter(torch.zeros(len(views), 3, 4, device=dev))          # per-view colour fix (phone exposure), identity at 0
+def make_opt(act):
+    ps = {k: torch.nn.Parameter(v.detach().clone()) for k, v in act.items()}
+    return ps, torch.optim.Adam([dict(params=[ps[k]], lr=LR[k], name=k) for k in ps] + [dict(params=[aff], lr=1e-3, name='aff')], eps=1e-15)
+P, opt = make_opt(active); NF = frozen['means'].shape[0]
+acc = torch.zeros(P['means'].shape[0], device=dev); cnt = torch.zeros_like(acc)
+grow_until = int(STEPS * 0.6); new_cap = int(os.environ.get('PATCH_MAX_NEW', 600_000))
+for it in range(STEPS):
+    k = np.random.randint(len(trn_new)) if np.random.rand() < 0.5 else np.random.randint(len(views))
+    _, _, c2w, gt = views[k]; gt = gt.to(dev).float() / 255
+    for g in opt.param_groups:                                                     # position rate decays like 3DGS (x0.01 over the run)
+        if g['name'] == 'means': g['lr'] = LR['means'] * (0.01 ** (it / max(1, STEPS)))
+    img, _, info = render(cat(frozen, P), c2w, keep_grad=True)
+    A = aff[k]; img = img @ (torch.eye(3, device=dev) + A[:, :3]).T + A[:, 3]
+    loss = 0.8 * (img - gt).abs().mean() + 0.2 * (1 - ssim(img, gt))
+    opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
+    with torch.no_grad():
+        g2 = info['means2d'].grad[0, NF:].clone(); g2[:, 0] *= W / 2; g2[:, 1] *= H / 2
+        vis = info['radii'][0, NF:] > 0
+        if vis.dim() > 1: vis = vis.all(-1)
+        acc[vis] += g2[vis].norm(dim=-1); cnt[vis] += 1
+    if 300 <= it < grow_until and it % 100 == 0 and it:                            # grow + prune, inside the region only
+        with torch.no_grad():
+            cur = {k_: v.detach() for k_, v in P.items()}; n = cur['means'].shape[0]
+            g = acc / cnt.clamp(min=1); big = torch.exp(cur['scales']).max(1).values > 0.01 * SC
+            grow = (g > 2e-4) & (n - len(active0['means']) < new_cap)
+            clone, split = grow & ~big, grow & big
+            sp = take(cur, split); std = torch.exp(sp['scales']); q = Fn.normalize(sp['quats'], dim=-1)
+            w_, x_, y_, z_ = q.unbind(-1)                                          # rotation matrices of the split splats
+            R = torch.stack([1 - 2 * (y_ * y_ + z_ * z_), 2 * (x_ * y_ - w_ * z_), 2 * (x_ * z_ + w_ * y_),
+                             2 * (x_ * y_ + w_ * z_), 1 - 2 * (x_ * x_ + z_ * z_), 2 * (y_ * z_ - w_ * x_),
+                             2 * (x_ * z_ - w_ * y_), 2 * (y_ * z_ + w_ * x_), 1 - 2 * (x_ * x_ + y_ * y_)], -1).reshape(-1, 3, 3)
+            kids = []
+            for _ in range(2):
+                c_ = dict(sp); c_['means'] = sp['means'] + (R @ (torch.randn_like(std) * std)[..., None])[..., 0]
+                c_['scales'] = sp['scales'] - math.log(1.6); kids.append(c_)
+            keepm = ~split
+            op = torch.sigmoid(cur['opacities']); outside = ~torch.from_numpy(inside(cur['means'].cpu().numpy(), (region[0] - 0.25 * (region[1] - region[0]), region[1] + 0.25 * (region[1] - region[0])))).to(dev)
+            keepm &= (op > 0.005) & ~outside
+            nxt = cat(cat(take(cur, keepm), take(cur, clone)), cat(kids[0], kids[1]))
+            say(f'step {it}: loss {loss.item():.4f}, {int(clone.sum())} cloned, {int(split.sum())} split, {int((~keepm & ~split).sum())} pruned -> {nxt["means"].shape[0]} active')
+            P, opt = make_opt(nxt); acc = torch.zeros(nxt['means'].shape[0], device=dev); cnt = torch.zeros_like(acc)
+    elif it % 500 == 0: say(f'step {it}: loss {loss.item():.4f}')
+with torch.no_grad():
+    fin = {k: v.detach() for k, v in P.items()}; fin = take(fin, torch.sigmoid(fin['opacities']) > 0.005)
+    patched = cat(frozen, fin)
+n_out = write_ply(patched, f'{OUT}/model.ply'); train_min = (time.time() - T0) / 60
+say(f'patched model: {n_out} splats ({len(fin["means"])} in the region, was {int(act.sum())}) after {train_min:.1f} min')
+
+# --- the check: held-out new frames (never trained on), old frames far from the spot (must be unchanged)
+def psnr(a, b, m=None):
+    e = ((a - b) ** 2).mean(-1); e = e[m] if m is not None else e; return float(-10 * torch.log10(e.mean().clamp(min=1e-10)))
+def fair(img, gt):                                                                   # one colour fix per frame (least squares), for all models alike
+    X = torch.cat([img.reshape(-1, 3), torch.ones(img.shape[0] * img.shape[1], 1, device=dev)], 1)
+    sol = torch.linalg.lstsq(X, gt.reshape(-1, 3)).solution; return (X @ sol).reshape(img.shape).clamp(0, 1)
+rows, ev = [], []
+with torch.no_grad():
+    hole_s = take(s0, torch.from_numpy(inside(m0, hole)).to(dev)) if hole is not None else None
+    for i in held:
+        gt = load(f'{NEW}/{new_names[i]}').to(dev).float() / 255; c2w = c2w_new[i]
+        r = {nm: render(s, c2w)[0].clamp(0, 1) for nm, s in (('before', s0), ('damaged', damaged), ('after', patched))}
+        m = (render(hole_s, c2w)[1] > 0.5) if hole_s is not None and len(hole_s['means']) else None
+        e = dict(frame=new_names[i])
+        for nm, im in r.items():
+            e[nm] = round(psnr(im, gt), 2); e[nm + '_fair'] = round(psnr(fair(im, gt), gt), 2)
+            if m is not None and m.sum() > 100: e[nm + '_spot'] = round(psnr(fair(im, gt), gt, m), 2)
+        if m is not None: e['spot_pixels'] = int(m.sum())
+        ev.append(e); rows.append(torch.cat([gt] + [r[k] for k in ('before', 'damaged', 'after') if k in r and (k != 'damaged' or hole is not None)], 1))
+    old_ev = []                                                                    # old views of the spot: no worse after the fix
+    for i in old_test:
+        gt = load(p.image_paths[i]).to(dev).float() / 255
+        old_ev.append([round(psnr(fair(render(s, p.camtoworlds[i])[0].clamp(0, 1), gt), gt), 2) for s in (s0, damaged, patched)])
+    far = sorted(range(len(p.image_names)), key=lambda i: -np.linalg.norm(p.camtoworlds[i][:3, 3] - ctr))[:3]
+    same = [round(psnr(render(s0, p.camtoworlds[i])[0].clamp(0, 1), render(patched, p.camtoworlds[i])[0].clamp(0, 1)), 1) for i in far]
+if rows:
+    pick = rows[:: max(1, len(rows) // 3)][:3]; sheet = torch.cat(pick, 0).cpu().numpy()
+    sc = 1600 / sheet.shape[1]; Image.fromarray((sheet * 255).astype(np.uint8)).resize((1600, int(sheet.shape[0] * sc))).save(f'{OUT}/compare.jpg', quality=90)
+mean = lambda k: round(float(np.mean([e[k] for e in ev if k in e])), 2) if any(k in e for e in ev) else None
+rep = dict(new_frames=rr['new_frames'], placed=len(new_names), held_out=len(held), train_views_new=len(trn_new), train_views_old=len(old_ok),
+           seeds=int(len(sxyz)), splats_before=N0, splats_after=n_out, region_splats_before=int(act.sum()), region_splats_after=int(len(fin['means'])),
+           region_share=round(float(act.mean()), 4), steps=STEPS, minutes=round(train_min, 1),
+           heldout=dict(before=mean('before'), damaged=mean('damaged') if hole is not None else None, after=mean('after'),
+                        before_fair=mean('before_fair'), damaged_fair=mean('damaged_fair') if hole is not None else None, after_fair=mean('after_fair'),
+                        before_spot=mean('before_spot'), damaged_spot=mean('damaged_spot'), after_spot=mean('after_spot')),
+           old_views_of_spot=dict(frames=len(old_ev), before_fair=round(float(np.mean([x[0] for x in old_ev])), 2) if old_ev else None,
+                                  damaged_fair=round(float(np.mean([x[1] for x in old_ev])), 2) if old_ev and hole is not None else None,
+                                  after_fair=round(float(np.mean([x[2] for x in old_ev])), 2) if old_ev else None),
+           used_old_frames=len(old_ok), far_views_unchanged_psnr=same, hole_test=hole is not None, per_frame=ev)
+json.dump(rep, open(f'{OUT}/patch_report.json', 'w'), indent=1); say('PATCH', json.dumps({k: v for k, v in rep.items() if k != 'per_frame'}))

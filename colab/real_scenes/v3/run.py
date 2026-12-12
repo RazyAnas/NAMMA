@@ -162,6 +162,10 @@ def attached(name):
     assert count, f'no video or frames in dataset {name}'
     return max(count, key=count.get)                                                       # the folder with the most frames
 
+# fix one spot from a re-filmed clip (final/patch_job.py, 12 Dec): an earlier run's model + cameras, only the clip's region retrained
+if os.environ.get('PATCH') == '1':
+    import patch_job; patch_job.run(globals()); raise SystemExit(0)
+
 # 1 frames
 import frames
 REUSE = os.environ.get('REUSE') == '1'      # plan of 31 Oct: an earlier run's frames + camera model (its Kaggle output, attached by

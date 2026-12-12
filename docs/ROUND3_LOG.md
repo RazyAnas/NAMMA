@@ -1074,3 +1074,20 @@ GitHub run 48790468996, Kaggle `namma-venue`: 112 min of Kaggle work after a 10-
   output only; training cannot start from a trained model (--ckpt only evaluates); checkpoints are deleted; no splat merge.
   Biggest risk: gsplat re-normalises the world from all cameras, so added frames would shift old splats, plan.json and every
   place unless the old transform is saved and forced.
+
+### 12 Dec: "fix one spot from a re-filmed clip" built (owner: "Yes, build it"); first test queued as run 10
+- `final/patch_register.py` (SfM venv): the clip's frames get ALIKED features + NetVLAD look-alikes among the old frames, LightGlue
+  matches, and are localised against the old model's 3D points with hloc's QueryLocalizer and the old camera. No old camera
+  moves, so the trained model's world, the tour plan and every place stay put. New 3D points: new-new matches triangulated with
+  the fixed poses (angle > 1.5 deg, < 2 px), the seeds for surfaces the old model lacks.
+- `final/patch_train.py` (gsplat): after CL-Splats. The old normalised world is rebuilt from the OLD cameras only and forced on the
+  new ones. Region = box of the seeds + clip cameras; splats inside it (plus seeds) are the only parameters, everything else is a
+  frozen tensor, so far views stay bit-identical. 4,000 steps, L1 + SSIM, a colour fix per frame (exposure), clone/split/prune
+  inside the region only. Default PATCH_OLD=0: the region learns from the clip alone (old frames there are the bad ones, or show
+  what changed). Writes the whole model in gsplat's own PLY layout (`patch_ply.py`, tested against gsplat's exporter byte for byte
+  in tests/v3/test_patch.py on the runner).
+- `final/patch_job.py` + run.py (PATCH=1) + gh_run.py (`source: patch:<kernel>`, `clip: kaggle:<dataset>`): output in the usual
+  layout, so the runner builds and publishes a new tour copy as for any run.
+- Test (PATCH_SIM=hole): a hole cut where the middle of the old walk looks; the "clip" = 36-64 % of the original video (other
+  moments than the old frames). Scored on clip frames it never trained on and on the old held-out views of the spot.
+- Not yet proven: anything (first GPU run). Known limits: same phone, same orientation and video size as the original walk.

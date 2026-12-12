@@ -1,14 +1,16 @@
 {
- "n": 9,
- "source": "reuse:namma-speed",
- "kernel": "namma-perfgs",
+ "n": 10,
+ "source": "patch:namma-speed",
+ "clip": "kaggle:namma-in-20261116-132659-2f21",
+ "kernel": "namma-patch",
  "only_if_idle": true,
  "env": {
   "NAMMA_REF": "round3/finale",
-  "PERFGS": "quality,quality+",
-  "PERFGS_ONLY": "1"
+  "PATCH_SIM": "hole",
+  "PATCH_STEPS": "4000",
+  "PATCH_OLD": "0"
  },
- "scene": "the switch room, run 7's frames and camera model (reuse:namma-speed); our baseline there: 26.95 dB plain / 30.09 exposure-fair, 1.5 M splats, about 95 min training",
+ "scene": "the switch room: run 7's model, frames and cameras (namma-speed output); the 'clip' is the stretch of its own video around the middle of the walk",
  "how": "change n and push to round3/finale: .github/workflows/fast.yml -> gh_run.py (RUN_JSON) -> v3/run.py",
- "note": "run 9 (12 Dec): EA SEED's PERF-GS (BSD-3, Vulkan through slangpy) on Kaggle's T4, owner's request. First question: does Kaggle expose NVIDIA Vulkan at all. If it does, its Quality and Quality+ presets train on the same frames, every 8th held out; the report gives minutes, held-out dB, splats and size. No tour."
+ "note": "run 10 (12 Dec): first test of 'fix one spot from a re-filmed clip' (final/patch_job.py, patch_register.py, patch_train.py; method after CL-Splats, ICCV 2025). A hole is cut where the middle of the old walk looks; the clip's frames are placed among the OLD cameras (none moves), only the region they cover is retrained from the clip alone, everything else is the old model untouched. Report: held-out clip frames and the old held-out views of the spot, before / with the hole / after, and far views unchanged. Its tour is a new copy; no earlier tour is touched."
 }
