@@ -1,5 +1,5 @@
 {
- "n": 1,
+ "n": 2,
  "backend": "kaggle",
  "source": "dl3dv-video:389a460ca1995e0658e85fe8e6b520b4e88b370cd6710dfe728b1564bba31aee",
  "env": {
@@ -18,7 +18,7 @@
  },
  "scene": "the 37 m2 test room of runs 4 and 6 (DL3DV-Benchmark #44, its original 4K phone video; non-commercial data, testing only)",
  "how": "set n to a new number and push to round3/finale: .github/workflows/big.yml -> gh_run.py -> Kaggle (backend kaggle: second account, KAGGLE_TOKEN_BACKUP) or Modal (backend modal: MODAL_TOKEN_ID / MODAL_TOKEN_SECRET) -> v3/run.py",
- "note": "4K run 1 (11 Dec), free Kaggle T4s on the second account: the DL3DV 4K phone video (non-commercial data, testing only). Same frames and cameras for both models. full = whole frames at 1,440 px for the first half, then random 1,024 px crops of the full-size frames (fast_patch NM_CROP, run.py FULL_RES), 3 M splats; base = today's quality recipe at 1,440 px, 1.5 M splats. Scored at 1,440 px (heldout_*) and at the video's full size (fullsize_*, v3_qa.full_size, qa_detail_full.jpg). The tour is built from full.",
+ "note": "4K run 1 (11 Dec), free Kaggle T4s on the second account: the DL3DV 4K phone video (non-commercial data, testing only). Same frames and cameras for both models. full = whole frames at 1,440 px for the first half, then random 1,024 px crops of the full-size frames (fast_patch NM_CROP, run.py FULL_RES), 3 M splats; base = today's quality recipe at 1,440 px, 1.5 M splats. Scored at 1,440 px (heldout_*) and at the video's full size (fullsize_*, v3_qa.full_size, qa_detail_full.jpg). The tour is built from full. | 12 Dec: second try (n=2): the first sat \"queued\" on Kaggle for 17 h; a 1-minute GPU check on the same account then ran at once (kaggle-check.yml).",
  "kernel": "namma-4k",
  "only_if_idle": true
 }
