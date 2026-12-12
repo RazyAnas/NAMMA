@@ -20,7 +20,7 @@ pairs = {(names[i], names[j]) for i in range(len(names)) for j in range(i + 1, m
 NV_URL, NV_FILE = 'https://cvg-data.inf.ethz.ch/hloc/netvlad/Pitts30K_struct.mat', 'VGG16-NetVLAD-Pitts30K.mat'
 
 
-def netvlad_weights(waits=(0, 20, 60, 120, 240), roots=('/kaggle/input',)):
+def netvlad_weights(waits=(0, 20, 60, 120, 240), roots=(os.environ.get('NAMMA_INPUT', '/kaggle/input'),)):
     """NetVLAD's weights (530 MB, MIT) come from ONE university server. 10 Dec: it answered "429 Too Many Requests" and a whole
     run stopped at the camera solve after 112 minutes in Kaggle's queue. So: 1. a copy attached to the job (v3/gh_run.py keeps
     one as a private Kaggle dataset), 2. the download, tried five times over seven minutes. False = neither worked."""

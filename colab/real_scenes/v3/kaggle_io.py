@@ -45,6 +45,33 @@ def push_kernel(kid, title, script, cfg, datasets, say=print, first='import base
     say(kg('kernels', 'push', '-p', 'kern')[1][-400:])
 
 
+def links(datasets, kernels, say=print):
+    """Short-lived download links for a job's inputs, so the job can fetch them itself instead of having them attached.
+    Why (12 Dec): on both accounts GPU jobs with attached datasets mostly sat 'queued' for hours (3 of 8 started within
+    4 min), while every job with nothing attached started in under 20 s (7 of 7). Links are never printed: the log is
+    public. Dataset links last 3 days (signed storage URLs); an earlier job's output files are listed one by one."""
+    from kaggle.api.kaggle_api_extended import KaggleApi
+    from kagglesdk.datasets.types.dataset_api_service import ApiDownloadDatasetRequest
+    from kagglesdk.kernels.types.kernels_api_service import ApiListKernelSessionOutputRequest
+    a = KaggleApi(); a.authenticate(); out = []
+    with a.build_kaggle_client() as k:
+        for ds in datasets:
+            o, s = ds.split('/'); r = ApiDownloadDatasetRequest(); r.owner_slug, r.dataset_slug = o, s
+            resp = k.datasets.dataset_api_client.download_dataset(r); url = resp.request.url; resp.close()
+            out.append(dict(dir=s, zip=url))
+        for ks in kernels:
+            o, s = ks.split('/'); files, tok = [], None
+            while True:
+                r = ApiListKernelSessionOutputRequest(); r.user_name, r.kernel_slug, r.page_size = o, s, 200
+                if tok: r.page_token = tok
+                resp = k.kernels.kernels_api_client.list_kernel_session_output(r)
+                files += [[f.file_name, f.url] for f in (resp.files or [])]; tok = resp.next_page_token
+                if not tok: break
+            assert files, f'{ks} has no output files to fetch'
+            out.append(dict(dir=s, files=files))
+    say('inputs fetched by the job itself (nothing attached):', [f"{x['dir']} ({len(x['files'])} files)" if 'files' in x else x['dir'] for x in out])
+    return out
+
 def wait_kernel(kid, out, say=print, minutes=240, already_running=False):
     """Poll until the kernel ends (a status can still show the previous version's 'complete' just after a push), then download
     its outputs into out. Returns the last status text."""

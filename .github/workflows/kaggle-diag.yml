@@ -54,28 +54,10 @@ jobs:
                   if s != st: print(f'  [{(time.time() - t0) / 60:4.1f} min]', s[-70:]); st = s
                   if any(w in s for w in ('complete', 'error', 'cancel', 'running')): break
               return 'started' if any(w in st for w in ('complete', 'running')) else st[-60:]
-          # step 4 (12 Dec): which attachment holds it: the datasets, or the other job's output (kernel_sources)? Then the full set again.
-          def trial2(slug, ds, ks, net):
-              os.makedirs(slug, exist_ok=True)
-              open(f'{slug}/t.py', 'w').write('import torch\nprint("cuda", torch.cuda.is_available())\n')
-              meta = dict(id=f'{u}/{slug}', title=slug, code_file='t.py', language='python', kernel_type='script', is_private=True,
-                          enable_gpu=True, enable_internet=net, machine_shape='NvidiaTeslaT4')
-              if ds: meta['dataset_sources'] = m.get('dataset_sources') or []
-              if ks: meta['kernel_sources'] = m.get('kernel_sources') or []
-              json.dump(meta, open(f'{slug}/kernel-metadata.json', 'w'))
-              print(f'{slug} (datasets {ds}, job output {ks}, internet {net}) push:', kg('kernels', 'push', '-p', slug)[-60:])
-              st = ''
-              for _ in range(12):
-                  time.sleep(20); st = kg('kernels', 'status', f'{u}/{slug}').lower()
-                  if any(w in st for w in ('complete', 'error', 'running')): break
-              r = 'started' if any(w in st for w in ('complete', 'running')) else 'QUEUED'
-              print('RESULT', slug, r)
-              if r != 'started': print('  delete:', kg('kernels', 'delete', f'{u}/{slug}', '-y')[-60:])
-              time.sleep(15)
-          trial2('namma-diag-ds', True, False, False)
-          trial2('namma-diag-ks', False, True, False)
-          trial2('namma-diag-all', True, True, True)
-          for k in ('namma-diag-bare', 'namma-diag-data', 'namma-diag-net', 'namma-diag-ds', 'namma-diag-ks', 'namma-diag-all'):
-              kg('kernels', 'delete', f'{u}/{k}', '-y')
+          # step 5 (12 Dec): the fix is in (gh_run.py: the job fetches its own inputs). The stuck versions are removed so the
+          # runs can be pushed again; only a job that is still QUEUED (never ran, no output) is removed.
+          st = kg('kernels', 'status', f'{u}/{stuck}')
+          if 'queued' in st.lower(): print('remove the stuck job:', kg('kernels', 'delete', f'{u}/{stuck}', '-y')[-60:])
+          else: print('not removed, it is not queued:', st[-60:])
           print('stuck job now:', kg('kernels', 'status', f'{u}/{stuck}')[-90:])
           PY

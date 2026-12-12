@@ -17,7 +17,7 @@ import glob, json, os, shutil, subprocess, time
 def run(g):
     say, sh, W, O, F, E, EX = g['say'], g['sh'], g['W'], g['O'], g['F'], g['E'], g['EX']
     T0 = time.time(); import frames
-    hits = [h for h in glob.glob('/kaggle/input/**/sparse/0/images.bin', recursive=True)
+    hits = [h for h in glob.glob(os.environ.get('NAMMA_INPUT', '/kaggle/input') + '/**/sparse/0/images.bin', recursive=True)
             if os.path.exists(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(h))), 'full', 'model.ply'))]
     assert hits, 'PATCH: no earlier run with sparse/0 and full/model.ply is attached (source patch:<kernel>)'
     R0 = os.path.dirname(os.path.dirname(os.path.dirname(hits[0]))); say('patch base:', R0)
@@ -63,7 +63,7 @@ def run(g):
 
     # 3 retrain only that region
     g['dep_proc'].wait(); sh(f'grep -v "^\\s*$" {W}/deps.log | tail -4'); t = time.time()
-    tgz = glob.glob('/kaggle/input/**/gsplat_ext.tgz', recursive=True)                 # namma-prep's compiled gsplat, like run.py
+    tgz = glob.glob(os.environ.get('NAMMA_INPUT', '/kaggle/input') + '/**/gsplat_ext.tgz', recursive=True)                 # namma-prep's compiled gsplat, like run.py
     if tgz:
         sh(f'mkdir -p ~/.cache && tar xzf {tgz[0]} -C ~/.cache')
         sh('find $(python -c "import importlib.util, os; print(os.path.dirname(importlib.util.find_spec(\'gsplat\').origin))") -exec touch -d "2000-01-01" {} +')

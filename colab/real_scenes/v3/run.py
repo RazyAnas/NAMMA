@@ -45,13 +45,32 @@ _g = subprocess.run('nvidia-smi --query-gpu=name,memory.total --format=csv,nohea
 say('GPUs:', _g.stdout.strip().replace('\n', ' | ') or 'none')
 if _g.returncode or not _g.stdout.strip():
     raise SystemExit('NO GPU in this Kaggle session (account not phone-verified, or no GPU quota left): stopping before any work')
+# inputs: attached by Kaggle under /kaggle/input, or (12 Dec, the default) fetched here from the links gh_run.py put in
+# NAMMA_FETCH, because jobs with attachments sat queued for hours. /kaggle/input is read-only, so fetched inputs go to
+# /kaggle/temp/input with the same layout (<dataset or job name>/...); every reader uses NAMMA_INPUT.
+if os.environ.get('NAMMA_FETCH'):
+    from concurrent.futures import ThreadPoolExecutor
+    INP = '/kaggle/temp/input'; os.environ['NAMMA_INPUT'] = INP; _t = time.time(); _n = 0
+    def _get(url, dst):
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        r = subprocess.run(['curl', '-fsSL', '--retry', '5', '--retry-delay', '10', '-o', dst, url])
+        if r.returncode: raise RuntimeError(f'input download failed ({r.returncode}): {dst[len(INP):]}')
+    for _x in json.loads(os.environ.pop('NAMMA_FETCH')):
+        _d = f"{INP}/{_x['dir']}"
+        if 'zip' in _x:
+            _get(_x['zip'], f'{_d}.zip'); shutil.unpack_archive(f'{_d}.zip', _d); os.remove(f'{_d}.zip'); _n += 1
+        else:
+            with ThreadPoolExecutor(16) as _p: list(_p.map(lambda f: _get(f[1], f"{_d}/{f[0]}"), _x['files']))
+            _n += len(_x['files'])
+    say(f'inputs fetched: {_n} files, {sum(os.path.getsize(os.path.join(a, f)) for a, _, fs in os.walk(INP) for f in fs) / 1e9:.2f} GB in {time.time() - _t:.0f} s')
+INP = os.environ.get('NAMMA_INPUT', '/kaggle/input')
 REF = os.environ.get('NAMMA_REF', 'claude/wonderful-cori-i3fn41')                           # a test run can take the code of another branch
 sh(f'git clone -q --depth 1 -b {REF} https://github.com/RazyAnas/NAMMA {W}/repo', check=True)
 F = f'{W}/repo/colab/real_scenes/final'; sys.path.insert(0, F)
 import budget
 CLK = budget.Clock(T0, path=f'{O}/budget.json'); say(f'session budget: done by {CLK.deadline_h:.2f} h (Kaggle stops at {budget.HARD_H:.0f} h)')
 MESH = os.environ.get('NO_MESH') != '1'
-sh('ls /kaggle/input /kaggle/input/* | head -30')
+sh(f'ls {INP} {INP}/* | head -30')
 EX = f'{W}/gsplat/examples'
 
 # training dependencies install in the background while the cameras are solved (system Python; the SfM venv is separate because
@@ -74,7 +93,7 @@ deps = (f'git clone -q --depth 1 -b v1.5.3 https://github.com/nerfstudio-project
 if os.environ.get('FAST_DEPS') == '1':      # fast recipe (26 Nov): the fused colour grid (MIT; the plain grid's maths in one CUDA kernel)
     deps += (f'; TORCH_CUDA_ARCH_LIST={ARCH} pip install -q --no-build-isolation '
              '"git+https://github.com/harry7557558/fused-bilagrid@3bd774b644c3194225a5a0ddf46157092511ba3d" || echo "fused-bilagrid did not build"')
-if os.environ.get('FAST') == '1' and not glob.glob('/kaggle/input/**/gsplat_ext.tgz', recursive=True):
+if os.environ.get('FAST') == '1' and not glob.glob(f'{INP}/**/gsplat_ext.tgz', recursive=True):
     # no stored build of gsplat's CUDA code (speed run 1: 322 s of compiling AFTER the camera solve): compile it here, behind the
     # installs, while the frames are read and the cameras solved. The same call further down then takes seconds.
     deps += f'; python {F}/gsplat_warm.py'
@@ -133,8 +152,8 @@ def source():
         m = inbox.assemble(rp, man, f'{W}/video.tmp', tok); v = f"{W}/video{os.path.splitext(str(m.get('name') or 'v.mp4'))[1].lower() or '.mp4'}"
         os.replace(f'{W}/video.tmp', v); json.dump(dict(source=SOURCE), open(f'{O}/source.json', 'w')); return v
     if SOURCE == 'kaggle':
-        v = sorted(glob.glob('/kaggle/input/**/*.mp4', recursive=True) + glob.glob('/kaggle/input/**/*.mov', recursive=True)
-                   + glob.glob('/kaggle/input/**/*.MOV', recursive=True))
+        v = sorted(glob.glob(f'{INP}/**/*.mp4', recursive=True) + glob.glob(f'{INP}/**/*.mov', recursive=True)
+                   + glob.glob(f'{INP}/**/*.MOV', recursive=True))
         assert v, 'SOURCE=kaggle but no .mp4/.mov under /kaggle/input: attach the video as a dataset'
         if len(v) == 1: json.dump(dict(source=v[0]), open(f'{O}/source.json', 'w'))
         return joined(v)
@@ -149,7 +168,7 @@ def joined(vids):
 
 def attached(name):
     """Video, frame folder or .zip of frames inside the attached Kaggle dataset `name` (its mount path differs between Kaggle layouts)."""
-    roots = [d for d in glob.glob('/kaggle/input/**/', recursive=True) if os.path.basename(d.rstrip('/')) == name]
+    roots = [d for d in glob.glob(f'{INP}/**/', recursive=True) if os.path.basename(d.rstrip('/')) == name]
     assert roots, f'dataset {name} is not attached (see ls /kaggle/input above)'
     root = roots[0]; files = glob.glob(f'{root}/**/*', recursive=True)
     vid = sorted(f for f in files if f.lower().endswith(('.mp4', '.mov')))
@@ -184,7 +203,7 @@ def take(k):
     json.dump(rep_, open(f'{W}/sfm/sfm_report.json', 'w')); say('reused cameras, every', k, 'th frame:', rep_); return rep_
 
 if REUSE:
-    hits = glob.glob('/kaggle/input/**/sparse/0/images.bin', recursive=True); assert hits, 'REUSE: no sparse/0/images.bin under /kaggle/input'
+    hits = glob.glob(f'{INP}/**/sparse/0/images.bin', recursive=True); assert hits, 'REUSE: no sparse/0/images.bin under /kaggle/input'
     R0 = os.path.dirname(os.path.dirname(os.path.dirname(hits[0]))); assert os.path.isdir(f'{R0}/images'), f'REUSE: no images/ in {R0}'
     t_fr = t_sfm = time.time(); VTOT = 0; frames_min = sfm_min = 0.0; n = take(int(os.environ.get('THIN', '1')))['frames']
 else:
@@ -301,7 +320,7 @@ if not REUSE: R0 = O                                                            
 
 # 3 splats: wait for the dependencies, reuse namma-prep's compiled gsplat if it matches (else it compiles, ~5 min)
 dep_proc.wait(); sh(f'grep -v "^\\s*$" {W}/deps.log | tail -8')
-tgz = glob.glob('/kaggle/input/**/gsplat_ext.tgz', recursive=True)
+tgz = glob.glob(f'{INP}/**/gsplat_ext.tgz', recursive=True)
 if tgz:
     sh(f'mkdir -p ~/.cache && tar xzf {tgz[0]} -C ~/.cache')
     sh('find $(python -c "import importlib.util, os; print(os.path.dirname(importlib.util.find_spec(\'gsplat\').origin))") -exec touch -d "2000-01-01" {} +')

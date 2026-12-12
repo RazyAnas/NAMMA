@@ -59,7 +59,7 @@ for g in ('netvlad', 'megaloc'):
             import glob as _g, torch
             dst = Path(torch.hub.get_dir(), 'netvlad', 'VGG16-NetVLAD-Pitts30K.mat')
             if not dst.exists():
-                hit = [f for f in _g.glob('/kaggle/input/**/*Pitts30K*.mat', recursive=True) if os.path.getsize(f) > 1e8]
+                hit = [f for f in _g.glob(os.environ.get('NAMMA_INPUT', '/kaggle/input') + '/**/*Pitts30K*.mat', recursive=True) if os.path.getsize(f) > 1e8]
                 if hit: dst.parent.mkdir(parents=True, exist_ok=True); shutil.copy(hit[0], dst)
         if og: shutil.copy(og, gf)
         extract_features.main(gc, ALL, feature_path=gf, image_list=(new_names if og else old_names + new_names))

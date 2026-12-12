@@ -208,9 +208,14 @@ else:
         if src.startswith(('reuse:', 'patch:')):
             assert f'{KU}/{src[6:]}' != KID, 'reuse/patch: the job must not overwrite the run it starts from (use another kernel name)'
             meta['kernel_sources'].append(f'{KU}/{src[6:]}')
+        fetch = None
+        if not cfg.get('attach'):                 # 12 Dec: attached inputs keep a GPU job queued for hours; the job fetches them
+            fetch = kaggle_io.links(meta.get('dataset_sources') or [], meta.get('kernel_sources') or [], say)   # itself instead
+            meta['dataset_sources'], meta['kernel_sources'] = [], []
         json.dump(meta, open('kern/kernel-metadata.json', 'w'))
         code = open(f'{V}/run.py').read(); first = 'import glob, json, os, shutil, subprocess, sys, time\n'; assert first in code
-        code = code.replace(first, first + f'os.environ.update({json.dumps(env)})  # set by gh_run.py\n', 1)
+        code = code.replace(first, first + f'os.environ.update({json.dumps(env)})  # set by gh_run.py\n'
+                            + (f'os.environ["NAMMA_FETCH"] = {json.dumps(json.dumps(fetch))}  # input links (private job; never printed)\n' if fetch else ''), 1)
         open('kern/run.py', 'w').write(code); say('job settings', env, 'inputs', datasets)
         say(kg('kernels', 'push', '-p', 'kern')[1][-400:]); t_push = time.time(); stage('training')
 
