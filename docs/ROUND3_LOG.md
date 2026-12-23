@@ -3712,3 +3712,18 @@ Each placement solved jointly on Kaggle (2,196 frames, SEQ 8, NEAR 8, stored loc
   the `noindex, noai` tag to tour pages and takes it out of pages it re-builds; `tour_publish.py` and `link_check.html` lost the same tag.
 - **Not changed yet:** the live tour Spaces still serve the old root files and pages with the old tag until `space-root.yml` runs and the
   pages are re-published. The entries of 14 Dec above describe the old, closed setup.
+
+### 17 Dec, 15:20-17:25 IST: the best venue model continued at 4K on the owner's RTX 4090 (AIC), new tour copy (Anas's session, written up 23 Dec)
+
+- **Asked:** a 4K training as a new copy, under 1-2 hours, starting from earlier runs; on the owner's own AIC machine `claude-gpu-instance`.
+- **Done:** run `20261217-0446` (video 1, 3 M splats) trained on for 9,625 steps on the same 3,589 frames at 3,840 px (`final/warm_start.py`, settings
+  `v3/AIC_VENUE_V1_4K.json`), up to 4 M splats, 15.8 min of training. Results folder **`20261217-1101`** (`full/model.ply`, 0.94 GB).
+  The 4K frames came from `final/frames_fast4k.py` (HDR conversion through a colour table on the graphics card; 45-47 dB against the first way); the
+  machine could not decode on its graphics card and had about 13 cores, so the frames took 28 min.
+- **Scores on held-out frames (never trained on), before -> after:** full 4K picture 23.63 -> **24.15 dB**, 4K fine detail 22.71 -> **23.12**, 1,440 px
+  24.64 -> **24.85** (exposure-fair 26.95 -> 27.37). The best plain score of any venue model; held-out frames differ from the gyro runs' (not comparable).
+- **Tour:** https://anasrazy1-namma-tour-6.static.hf.space/20261217-1101-c25ac945c95dab83f020/index.html (sharpness 0.5, contrast 1.06, eye max 1.8 m).
+  Looked at against `20261217-0446` from the same camera poses: same views, slightly smoother carpet and grey wall, no new floaters; the needle marks
+  on the floor are in both. Walks from spots 1, 2, 6 stayed in the hall.
+- **Trap:** `rescue/venue4k-20261217/full/model.ply` (made by `aic-grab`) is an early snapshot (step 3,207), not the final model: do not use it.
+- **Cost:** about Rs 130 of the owner's AIC hours; the machine was stopped by AIC at 17:07 for lack of balance and then cost Rs 9.59/h for its disk.
